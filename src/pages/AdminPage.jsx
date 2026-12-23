@@ -25,6 +25,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  RectangleHorizontal,
   ShieldCheck,
   Users,
   X,
@@ -42,6 +43,7 @@ import { AdminCustomersTab } from '../components/admin/AdminCustomersTab';
 import { AdminReportsTab } from '../components/admin/AdminReportsTab';
 import { AdminFeedbackTab } from '../components/admin/AdminFeedbackTab';
 import { AdminBrochuresTab } from '../components/admin/AdminBrochuresTab';
+import { AdminVisitingCardsTab } from '../components/admin/AdminVisitingCardsTab';
 import { AdminMediaTab } from '../components/admin/AdminMediaTab';
 import { AdminBannersTab } from '../components/admin/AdminBannersTab';
 import { AdminSeoTab } from '../components/admin/AdminSeoTab';
@@ -111,7 +113,7 @@ const NAV_ITEMS = [
   {
     id: 'website-content',
     label: 'Website Content',
-    description: 'Manage the home page, banners, brochures, and SEO content.',
+    description: 'Manage the home page, banners, brochures, 3D visiting cards, and SEO content.',
     icon: FileText,
     roles: ['super_admin', 'admin', 'content_manager'],
   },
@@ -137,6 +139,7 @@ const ADMIN_ROUTE_ALIASES = {
   media: 'image-gallery',
   feedback: 'customers',
   brochures: 'website-content',
+  'visiting-cards': 'website-content',
   banners: 'website-content',
   seo: 'website-content',
   'home-page': 'website-content',
@@ -162,7 +165,12 @@ export function AdminPage() {
 
   const [activeTab, setActiveTab] = useState(() => getAdminRouteTab(location.pathname));
   const [companyProfileTab, setCompanyProfileTab] = useState('companies');
-  const [websiteContentTab, setWebsiteContentTab] = useState('home-page');
+  const [websiteContentTab, setWebsiteContentTab] = useState(() => {
+    const segment = location.pathname.replace(/^\/admin\/?/, '').split('/')[0];
+    return ['banners', 'brochures', 'visiting-cards', 'seo'].includes(segment)
+      ? segment
+      : 'home-page';
+  });
   const [customersTab, setCustomersTab] = useState('directory');
   const [reportsTab, setReportsTab] = useState('overview');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -177,6 +185,7 @@ export function AdminPage() {
   const [enquiries, setEnquiries] = useState([]);
   const [feedback, setFeedback] = useState([]);
   const [brochures, setBrochures] = useState([]);
+  const [visitingCards, setVisitingCards] = useState([]);
   const [mediaItems, setMediaItems] = useState([]);
   const [banners, setBanners] = useState([]);
   const [seoRows, setSeoRows] = useState([]);
@@ -220,6 +229,7 @@ export function AdminPage() {
         canEnq ? supabase.from('enquiries').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
         canEnq ? supabase.from('feedback').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
         canContent ? supabase.from('brochures').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
+        canContent ? supabase.from('visiting_cards').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true }) : Promise.resolve({ data: [] }),
         canContent ? supabase.from('media_library').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
         canContent ? supabase.from('banners').select('*').order('sort_order', { ascending: true }) : Promise.resolve({ data: [] }),
         canContent ? supabase.from('seo_settings').select('*').order('page_slug', { ascending: true }) : Promise.resolve({ data: [] }),
@@ -227,7 +237,7 @@ export function AdminPage() {
         isSuperOrAdmin ? supabase.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(150) : Promise.resolve({ data: [] }),
       ];
 
-      const [pvRes, coRes, abRes, srvRes, enqRes, fbRes, brRes, medRes, bnRes, seoRes, usrRes, logRes] = await Promise.all(tasks);
+      const [pvRes, coRes, abRes, srvRes, enqRes, fbRes, brRes, vcRes, medRes, bnRes, seoRes, usrRes, logRes] = await Promise.all(tasks);
 
       if (!pvRes.error) setPageViews(pvRes.data || []);
       if (!coRes.error) setCompanies(coRes.data || []);
@@ -236,6 +246,7 @@ export function AdminPage() {
       if (!enqRes.error) setEnquiries(enqRes.data || []);
       if (!fbRes.error) setFeedback(fbRes.data || []);
       if (!brRes.error) setBrochures(brRes.data || []);
+      if (!vcRes.error) setVisitingCards(vcRes.data || []);
       if (!medRes.error) setMediaItems(medRes.data || []);
       if (!bnRes.error) setBanners(bnRes.data || []);
       if (!seoRes.error) setSeoRows(seoRes.data || []);
@@ -416,6 +427,7 @@ export function AdminPage() {
       media: ['image-gallery', null],
       feedback: ['customers', () => setCustomersTab('feedback')],
       brochures: ['website-content', () => setWebsiteContentTab('brochures')],
+      'visiting-cards': ['website-content', () => setWebsiteContentTab('visiting-cards')],
       banners: ['website-content', () => setWebsiteContentTab('banners')],
       seo: ['website-content', () => setWebsiteContentTab('seo')],
       'home-page': ['website-content', () => setWebsiteContentTab('home-page')],
@@ -697,6 +709,7 @@ export function AdminPage() {
                 { id: 'home-page', label: 'Home Page', icon: Home },
                 { id: 'banners', label: 'Banners', icon: LayoutTemplate },
                 { id: 'brochures', label: 'Brochures', icon: FileDown },
+                { id: 'visiting-cards', label: 'Visiting Cards', icon: RectangleHorizontal },
                 { id: 'seo', label: 'SEO', icon: Globe },
               ],
               websiteContentTab,
@@ -902,6 +915,64 @@ export function AdminPage() {
                   'brochures',
                   b.id,
                   b.title
+                );
+              }}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === 'website-content' && websiteContentTab === 'visiting-cards' && (
+            <AdminVisitingCardsTab
+              cards={visitingCards}
+              onSaveCard={(id, payload) =>
+                runMutation(
+                  () =>
+                    id
+                      ? supabase.from('visiting_cards').update(payload).eq('id', id)
+                      : supabase.from('visiting_cards').insert([payload]),
+                  id ? 'Visiting card updated.' : 'Visiting card uploaded and published.',
+                  id ? 'Updated visiting card' : 'Uploaded visiting card',
+                  'visiting_cards',
+                  id || '',
+                  `${payload.manager_name} — ${payload.company_slug}`
+                )
+              }
+              onToggleCard={(card) =>
+                runMutation(
+                  () =>
+                    supabase
+                      .from('visiting_cards')
+                      .update({ is_published: !card.is_published })
+                      .eq('id', card.id),
+                  card.is_published ? 'Visiting card hidden.' : 'Visiting card published.',
+                  'Toggled visiting card',
+                  'visiting_cards',
+                  card.id,
+                  card.manager_name
+                )
+              }
+              onDeleteCard={async (card) => {
+                const paths = [
+                  card.front_image_path,
+                  card.back_image_path,
+                  card.original_file_path,
+                ].filter(Boolean);
+                if (paths.length) {
+                  const { error: storageError } = await supabase.storage
+                    .from('site-media')
+                    .remove(paths);
+                  if (storageError) {
+                    showToast('error', `Could not delete card files: ${storageError.message}`);
+                    return false;
+                  }
+                }
+                return runMutation(
+                  () => supabase.from('visiting_cards').delete().eq('id', card.id),
+                  'Visiting card deleted.',
+                  'Deleted visiting card',
+                  'visiting_cards',
+                  card.id,
+                  card.manager_name
                 );
               }}
               onNotify={showToast}

@@ -40,6 +40,7 @@ import { PageMeta } from '../components/PageMeta';
 import { PageTransition } from '../components/PageTransition';
 import { Reveal } from '../components/Reveal';
 import { SampleVisual } from '../components/SampleVisual';
+import { VisitingCardsGallery } from '../components/VisitingCardsGallery';
 import { WhatsAppIcon } from '../components/WhatsAppIcon';
 
 const companyIconMap = {
@@ -318,6 +319,8 @@ export function CompanyServicePage({ companySlug }) {
           </Reveal>
         </div>
       </section>
+
+      <VisitingCardsGallery companySlug={company.slug} companyName={company.name} />
 
       {/* How We Work — 5 Steps */}
       <section className="relative overflow-hidden bg-navy-900 py-20 text-white lg:py-24">
