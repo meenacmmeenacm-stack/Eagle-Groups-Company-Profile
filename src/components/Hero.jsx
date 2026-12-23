@@ -61,7 +61,7 @@ export function Hero() {
       {/* Subtle animated wing line accent */}
       <HeroWingBackground />
 
-      <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-14 px-6 py-16 sm:py-20 lg:grid-cols-12 lg:gap-12 lg:px-10 lg:py-24">
+      <div className="relative z-10 mx-auto grid w-full max-w-[1440px] items-center gap-12 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:py-20 xl:px-10 xl:py-24">
         <div className="max-w-3xl lg:col-span-6">
           <motion.div {...fadeUp(0.06)} className="mb-6 inline-flex items-center gap-3">
             <span className="h-[2px] w-10 bg-gold-500" aria-hidden="true" />
@@ -72,7 +72,7 @@ export function Hero() {
 
           <motion.h1
             {...fadeUp(0.14)}
-            className="font-display text-4xl font-bold leading-[1.09] tracking-tight text-white text-balance sm:text-5xl lg:text-[3.45rem]"
+            className="font-display text-4xl font-bold leading-[1.09] tracking-tight text-white text-balance sm:text-5xl lg:text-[3.15rem] xl:text-[3.55rem]"
           >
             One Trusted Group. Three Specialized Companies. Multiple Solutions.
           </motion.h1>
@@ -117,31 +117,27 @@ export function Hero() {
           className="relative mx-auto w-full max-w-2xl lg:col-span-6 lg:max-w-none"
           aria-label="Eagle Group companies"
         >
-          <div
-            className="pointer-events-none absolute -inset-3 rounded-[2rem] border border-gold-500/25 bg-white/5 backdrop-blur-[2px] sm:-inset-4"
-            aria-hidden="true"
-          />
-          <div className="relative grid grid-cols-3 gap-2.5 sm:gap-4">
-            {heroImages.map((image, index) => (
+          <div className="relative rounded-[2rem] border border-gold-500/25 bg-white/5 p-3 shadow-2xl shadow-navy-950/20 backdrop-blur-[2px] sm:p-4">
+            <div className="grid grid-cols-3 items-stretch gap-2.5 sm:gap-4">
+              {heroImages.map((image, index) => (
               <motion.figure
                 key={image.src}
                 {...fadeUp(0.48 + index * 0.1)}
-                className={`self-start overflow-hidden rounded-2xl border border-white/20 bg-navy-950/70 shadow-2xl shadow-navy-950/40 ${
-                  index === 1 ? 'mt-4 sm:mt-6' : ''
-                }`}
+                className="flex h-full flex-col overflow-hidden rounded-2xl border border-white/20 bg-navy-950/70 shadow-2xl shadow-navy-950/40"
               >
                 <img
                   src={image.src}
                   alt={image.alt}
                   className="aspect-[421/488] w-full object-cover object-center"
                 />
-                <figcaption className="px-2 py-2.5 text-center text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-slate-100 sm:px-3 sm:py-3 sm:text-xs">
+                <figcaption className="flex min-h-11 flex-1 items-center justify-center px-2 py-2.5 text-center text-[0.65rem] font-semibold uppercase leading-tight tracking-[0.1em] text-slate-100 sm:min-h-12 sm:px-3 sm:py-3 sm:text-xs">
                   {image.label}
                 </figcaption>
               </motion.figure>
-            ))}
+              ))}
+            </div>
           </div>
-          <p className="relative mt-8 text-center text-sm font-medium text-slate-200 sm:mt-10">
+          <p className="relative mt-6 text-center text-sm font-medium text-slate-200">
             Three specialized companies, working together under one trusted group.
           </p>
         </motion.div>

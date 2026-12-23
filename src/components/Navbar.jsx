@@ -55,7 +55,7 @@ export function Navbar() {
   }, [mobileOpen]);
 
   const navLinkClass = (active) =>
-    `relative py-2 text-sm font-medium transition-colors duration-200 ${
+    `relative whitespace-nowrap py-2 text-sm font-medium transition-colors duration-200 ${
       active ? 'text-gold-400' : 'text-slate-100 hover:text-gold-300'
     }`;
 
@@ -69,19 +69,19 @@ export function Navbar() {
     >
       <nav
         aria-label="Primary navigation"
-        className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6 lg:px-10"
+        className="mx-auto flex h-20 w-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 xl:px-10"
       >
         <Link
           to="/"
           aria-label={siteContent.brand.logoAriaLabel}
-          className="group rounded-md py-1 focus-visible:outline-offset-4"
+          className="group shrink-0 rounded-md py-1 focus-visible:outline-offset-4"
         >
           <EagleLogo name={siteContent.brand.name} subtitle="" variant="light" />
         </Link>
 
         {/* Desktop Links */}
-        <div className="hidden items-center gap-6 lg:flex">
-          <ul className="flex items-center gap-6">
+        <div className="hidden shrink-0 items-center xl:flex">
+          <ul className="flex items-center gap-5 2xl:gap-7">
             <li>
               <Link to="/" className={navLinkClass(isHome && (!hash || hash === '#home'))}>
                 Home
@@ -179,7 +179,7 @@ export function Navbar() {
               <Link
                 to="/admin"
                 aria-label="Open Eagle Groups admin panel"
-                className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-gold-500/70 bg-gold-500/10 px-4 py-2 text-sm font-semibold text-gold-300 shadow-sm transition-all duration-200 hover:border-gold-400 hover:bg-gold-500 hover:text-navy-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900"
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-gold-500/70 bg-gold-500/10 px-3.5 py-2 text-sm font-semibold text-gold-300 shadow-sm transition-all duration-200 hover:border-gold-400 hover:bg-gold-500 hover:text-navy-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900"
               >
                 <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
                 Admin Panel
@@ -195,7 +195,7 @@ export function Navbar() {
           aria-expanded={mobileOpen}
           aria-controls="mobile-nav-drawer"
           aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-white/15 bg-white/5 text-white transition-colors hover:border-gold-500 hover:text-gold-400 lg:hidden"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-white/15 bg-white/5 text-white transition-colors hover:border-gold-500 hover:text-gold-400 xl:hidden"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -210,9 +210,9 @@ export function Navbar() {
             animate={{ opacity: 1, height: 'auto' }}
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="max-h-[calc(100svh-5rem)] overflow-y-auto border-t border-white/10 bg-navy-950/98 backdrop-blur-md lg:hidden"
+            className="max-h-[calc(100svh-5rem)] overflow-y-auto border-t border-white/10 bg-navy-950/98 backdrop-blur-md xl:hidden"
           >
-            <div className="mx-auto max-w-7xl px-6 pb-8 pt-4">
+            <div className="mx-auto w-full max-w-[1440px] px-4 pb-8 pt-4 sm:px-6 xl:px-10">
               <div className="flex flex-col divide-y divide-white/10">
                 <Link to="/" className="py-3.5 text-base font-medium text-white">Home</Link>
                 <Link to="/about" className="py-3.5 text-base font-medium text-white">About Us</Link>
