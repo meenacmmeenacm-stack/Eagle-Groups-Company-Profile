@@ -56,6 +56,7 @@
 
 /* Premium 3D visiting-card presentation */
 .visiting-card-scene {
+  container-type: inline-size;
   perspective: 1600px;
   perspective-origin: 50% 45%;
 }

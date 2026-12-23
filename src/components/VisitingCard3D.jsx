@@ -7,10 +7,10 @@ function GeneratedFace({ card, companyName, side }) {
   const displayCompanyName = companyName || 'Eagle Vision Tech';
   const companyNameClass =
     displayCompanyName.length > 28
-      ? 'text-[0.8rem] sm:text-base'
+      ? 'text-[clamp(0.68rem,3.2cqi,1rem)]'
       : displayCompanyName.length > 20
-        ? 'text-[0.92rem] sm:text-lg'
-        : 'text-base sm:text-xl';
+        ? 'text-[clamp(0.74rem,3.9cqi,1.125rem)]'
+        : 'text-[clamp(0.82rem,4.6cqi,1.25rem)]';
   return (
     <div
       className={`relative flex h-full w-full flex-col justify-between overflow-hidden p-4 text-white sm:p-6 ${
@@ -21,22 +21,20 @@ function GeneratedFace({ card, companyName, side }) {
     >
       <div className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full border border-gold-500/25" />
       <div className="pointer-events-none absolute -bottom-24 -left-16 h-56 w-56 rounded-full border border-white/10" />
-      <div className="relative flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-          <EagleLogoMark className="h-9 w-9 shrink-0 sm:h-11 sm:w-11" />
-          <span
-            className={`min-w-0 whitespace-nowrap font-display font-bold leading-tight tracking-tight text-white ${companyNameClass}`}
-          >
-            {displayCompanyName}
-          </span>
-        </div>
-        <span className="max-w-[32%] shrink-0 truncate rounded-full border border-gold-500/50 bg-gold-500/10 px-2 py-1 text-[0.52rem] sm:px-2.5 sm:text-[0.58rem] font-bold uppercase tracking-[0.14em] text-gold-300">
-          {isBack ? 'Connect' : card?.designation || 'Designation'}
+      <div className="relative flex w-full items-center gap-2.5 sm:gap-3">
+        <EagleLogoMark className="h-[clamp(2rem,10cqi,2.75rem)] w-[clamp(2rem,10cqi,2.75rem)] shrink-0" />
+        <span
+          className={`min-w-0 flex-1 whitespace-nowrap font-display font-bold leading-tight tracking-tight text-white ${companyNameClass}`}
+        >
+          {displayCompanyName}
         </span>
       </div>
 
       {isBack ? (
         <div className="relative space-y-2 text-xs text-slate-200 sm:text-sm">
+          <p className="pb-1 text-[0.62rem] font-bold uppercase tracking-[0.2em] text-gold-400">
+            Connect
+          </p>
           {card?.phone && (
             <p className="flex items-center gap-2">
               <Phone className="h-4 w-4 text-gold-400" /> {card.phone}
@@ -56,11 +54,10 @@ function GeneratedFace({ card, companyName, side }) {
           <p className="font-display text-xl font-bold leading-tight sm:text-3xl">
             {card?.manager_name || 'Your Name'}
           </p>
-          {card?.department && (
-            <p className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-gold-400 sm:text-sm">
-              {card.department}
-            </p>
-          )}
+          <p className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-gold-400 sm:text-sm">
+            {card?.designation || 'Designation'}
+            {card?.department ? ` · ${card.department}` : ''}
+          </p>
           <div className="mt-4 h-0.5 w-16 bg-gold-500" />
         </div>
       )}
