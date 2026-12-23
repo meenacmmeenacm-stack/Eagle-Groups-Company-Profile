@@ -163,11 +163,6 @@ export function Navbar() {
             </li>
 
             <li>
-              <Link to="/#services" className={navLinkClass(isHome && hash === '#services')}>
-                Services
-              </Link>
-            </li>
-            <li>
               <Link
                 to="/#why-choose-us"
                 className={navLinkClass(isHome && hash === '#why-choose-us')}
@@ -212,7 +207,6 @@ export function Navbar() {
                 <Link to="/" className="py-3.5 text-base font-medium text-white">Home</Link>
                 <Link to="/about" className="py-3.5 text-base font-medium text-white">About Us</Link>
                 <Link to="/#companies" className="py-3.5 text-base font-medium text-white">Our Companies</Link>
-                <Link to="/#services" className="py-3.5 text-base font-medium text-white">Services</Link>
                 <Link to="/#why-choose-us" className="py-3.5 text-base font-medium text-white">Why Choose Us</Link>
                 <Link to="/#contact" className="py-3.5 text-base font-medium text-white">Contact Us</Link>
               </div>
