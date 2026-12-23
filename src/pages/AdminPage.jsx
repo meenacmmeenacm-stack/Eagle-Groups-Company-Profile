@@ -941,8 +941,8 @@ export function AdminPage() {
                     id
                       ? supabase.from('visiting_cards').update(payload).eq('id', id)
                       : supabase.from('visiting_cards').insert([payload]),
-                  id ? 'Visiting card updated.' : 'Visiting card uploaded and published.',
-                  id ? 'Updated visiting card' : 'Uploaded visiting card',
+                  id ? 'Visiting card updated.' : 'Visiting card published.',
+                  id ? 'Updated visiting card' : 'Published visiting card',
                   'visiting_cards',
                   id || '',
                   `${payload.manager_name} — ${payload.company_slug}`

@@ -318,7 +318,7 @@ export function AdminVisitingCardsTab({
           },
         };
       });
-      const message = `${kind === 'original' ? 'Original file' : `${kind[0].toUpperCase()}${kind.slice(1)} side`} checked and ready. Now click “Upload & publish visiting card”.`;
+      const message = `${kind === 'original' ? 'Original file' : `${kind[0].toUpperCase()}${kind.slice(1)} side`} checked and ready. Now click “Publish visiting card”.`;
       setFormStatus({ type: 'success', message });
       onNotify('success', message);
     } catch (error) {
@@ -387,11 +387,6 @@ export function AdminVisitingCardsTab({
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       return failSubmit('Enter a valid email address or leave the email field empty.');
     }
-    if (!editing && !files.front) {
-      return failSubmit(
-        'Front side image is missing. Click the “Front side image” upload box, select a JPG/PNG/WebP card image, wait for “Ready”, then click Upload & publish again.'
-      );
-    }
 
     setSaving(true);
     setFormStatus({ type: 'info', message: 'Checking your admin login…' });
@@ -407,7 +402,7 @@ export function AdminVisitingCardsTab({
       }
 
       const folder = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-      setFormStatus({ type: 'info', message: 'Uploading front side image to Supabase Storage…' });
+      if (files.front) setFormStatus({ type: 'info', message: 'Uploading front side image to Supabase Storage…' });
       const frontUpload = await uploadOne('front', files.front, folder);
       if (frontUpload) uploadedPaths.push(frontUpload.path);
       if (files.back) setFormStatus({ type: 'info', message: 'Uploading back side image…' });
@@ -459,8 +454,8 @@ export function AdminVisitingCardsTab({
       setFormStatus({
         type: 'success',
         message: wasPublished
-          ? 'Visiting card uploaded and published successfully. It is now visible on the home page and the selected company page.'
-          : 'Visiting card saved as a hidden draft. Publish it from the uploaded cards list when ready.',
+          ? 'Visiting card published successfully. It is now visible on the home page and the selected company page. The form is ready to add another card.'
+          : 'Visiting card saved as a hidden draft. Publish it from the uploaded cards list when ready. The form is ready to add another card.',
       });
     } catch (error) {
       if (uploadedPaths.length) await supabase.storage.from('site-media').remove(uploadedPaths);
@@ -497,18 +492,19 @@ export function AdminVisitingCardsTab({
             </div>
             <h2 className="mt-4 font-display text-2xl font-bold">3D Manager Visiting Cards</h2>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-300">
-              Upload the front and back as separate landscape images. The website automatically creates
-              the premium 3D tilt, shine, shadow, and smooth flip animation. A PDF cannot flip like a
-              physical card, so upload the PDF only as the optional downloadable original.
+              You can publish in two ways: enter the manager data to generate a premium 3D card
+              automatically, or upload front/back landscape images to show the actual card design.
+              Uploaded images always take priority. You can add multiple visiting cards, one person
+              at a time.
             </p>
             <ol className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
               {[
                 'Select Eagle Vision Tech (or another group company).',
                 'Enter manager name, designation, department, phone, email, and WhatsApp.',
-                'Upload Front side image — required.',
-                'Upload Back side image — strongly recommended for a real flip.',
+                'Optional: upload a front image. If blank, the entered data generates the card front.',
+                'Optional: upload a back image. If blank, contact details generate the card back.',
                 'Optionally upload the original PDF/JPG/PNG for download.',
-                'Check the live 3D preview, keep Published ON, then save.',
+                'Check the live 3D preview, keep Published ON, publish, then repeat to add more cards.',
               ].map((step, index) => (
                 <li key={step} className="flex gap-3 rounded-2xl border border-white/10 bg-white/5 p-3.5">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold-500 text-xs font-black text-navy-950">
@@ -566,8 +562,9 @@ export function AdminVisitingCardsTab({
                 {editing ? `Edit ${editing.manager_name}` : 'Add Manager Visiting Card'}
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                Published cards appear automatically on the home page and the selected company page. Hidden cards remain
-                visible only in this Admin Panel.
+                Published cards appear automatically on the home page and the selected company page.
+                If no front image is uploaded, the live preview design is generated from the entered
+                data and published. Hidden cards remain visible only in this Admin Panel.
               </p>
             </div>
             {editing && (
@@ -668,9 +665,8 @@ export function AdminVisitingCardsTab({
 
           <div className="mt-6 grid gap-5 lg:grid-cols-2">
             <UploadField
-              title="Front side image"
-              required={!editing}
-              description="JPG/PNG/WebP · 2100 × 1200px · max 10 MB"
+              title="Front side image (optional)"
+              description="Optional JPG/PNG/WebP · if blank, generated from entered data"
               accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
               fileState={files.front}
               existingUrl={editing?.front_image_url}
@@ -679,8 +675,8 @@ export function AdminVisitingCardsTab({
               onClear={() => clearFile('front')}
             />
             <UploadField
-              title="Back side image"
-              description="Recommended · JPG/PNG/WebP · max 10 MB"
+              title="Back side image (optional)"
+              description="Optional JPG/PNG/WebP · if blank, generated from contact data"
               accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
               fileState={files.back}
               existingUrl={editing?.back_image_url}
@@ -744,7 +740,7 @@ export function AdminVisitingCardsTab({
             className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3.5 text-sm font-bold text-white transition-colors hover:bg-gold-500 hover:text-navy-950 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Save className="h-4 w-4" />
-            {saving ? 'Uploading and saving…' : editing ? 'Save visiting card changes' : 'Upload & publish visiting card'}
+            {saving ? 'Publishing…' : editing ? 'Save visiting card changes' : 'Publish visiting card'}
           </button>
         </form>
 
@@ -831,7 +827,7 @@ export function AdminVisitingCardsTab({
             <ImageUp className="mx-auto h-10 w-10 text-gold-600" />
             <p className="mt-3 font-semibold text-navy-900">No visiting cards found.</p>
             <p className="mx-auto mt-1 max-w-xl text-sm leading-relaxed text-ink-secondary">
-              Upload the first Eagle Vision Tech manager card using the form above. After publishing,
+              Add the first manager card using the form above — uploaded images are optional because the entered data can generate the 3D card. After publishing,
               it will appear in the 3D Manager Visiting Cards gallery on the home page and the selected company page.
             </p>
           </div>
@@ -844,11 +840,15 @@ export function AdminVisitingCardsTab({
               return (
                 <article key={card.id} className="overflow-hidden rounded-2xl border border-line-subtle bg-surface-muted">
                   <div className="bg-navy-900 p-4">
-                    <img
-                      src={card.front_image_url}
-                      alt={`${card.manager_name} visiting card front`}
-                      className="aspect-[1.75/1] w-full rounded-xl object-cover shadow-lg"
-                    />
+                    {card.front_image_url ? (
+                      <img
+                        src={card.front_image_url}
+                        alt={`${card.manager_name} visiting card front`}
+                        className="aspect-[1.75/1] w-full rounded-xl object-cover shadow-lg"
+                      />
+                    ) : (
+                      <VisitingCard3D card={card} companyName={cardCompany} interactive={false} />
+                    )}
                   </div>
                   <div className="p-5">
                     <div className="flex items-start justify-between gap-3">
@@ -870,8 +870,9 @@ export function AdminVisitingCardsTab({
                       </span>
                     </div>
                     <p className="mt-3 text-xs leading-relaxed text-ink-secondary">
-                      Front: uploaded · Back: {card.back_image_url ? 'uploaded' : 'auto-generated'} ·
-                      Original: {card.original_file_name || 'front image download'}
+                      Front: {card.front_image_url ? 'uploaded image' : 'generated from entered data'} ·
+                      Back: {card.back_image_url ? 'uploaded image' : 'auto-generated'} ·
+                      Original: {card.original_file_name || (card.front_image_url ? 'front image download' : 'not uploaded')}
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button
@@ -889,14 +890,16 @@ export function AdminVisitingCardsTab({
                         {card.is_published ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                         {card.is_published ? 'Hide' : 'Publish'}
                       </button>
-                      <a
-                        href={card.original_file_url || card.front_image_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-navy-900 hover:border-gold-500"
-                      >
-                        <Eye className="h-3.5 w-3.5" /> Open file
-                      </a>
+                      {(card.original_file_url || card.front_image_url) && (
+                        <a
+                          href={card.original_file_url || card.front_image_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-navy-900 hover:border-gold-500"
+                        >
+                          <Eye className="h-3.5 w-3.5" /> Open file
+                        </a>
+                      )}
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(card)}

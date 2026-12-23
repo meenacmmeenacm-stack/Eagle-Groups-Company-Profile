@@ -135,7 +135,7 @@ function PreviewModal({ card, companyName, onClose }) {
             <div className="flex rounded-full border border-line-subtle bg-white p-1" role="tablist" aria-label="Card side">
               {[
                 ['front', 'Front'],
-                ...(card.back_image_url ? [['back', 'Back']] : []),
+                ['back', 'Back'],
                 ...(card.original_file_url ? [['original', 'Original']] : []),
               ].map(([value, label]) => (
                 <button
@@ -187,13 +187,15 @@ function PreviewModal({ card, companyName, onClose }) {
               >
                 <Maximize2 className="h-4 w-4" /> Fullscreen
               </button>
-              <a
-                href={downloadHref(downloadUrl, downloadName)}
-                download={downloadName}
-                className="inline-flex items-center gap-2 rounded-full bg-gold-500 px-4 py-2 text-xs font-bold text-navy-950 hover:bg-gold-400"
-              >
-                <Download className="h-4 w-4" /> Download
-              </a>
+              {downloadUrl && (
+                <a
+                  href={downloadHref(downloadUrl, downloadName)}
+                  download={downloadName}
+                  className="inline-flex items-center gap-2 rounded-full bg-gold-500 px-4 py-2 text-xs font-bold text-navy-950 hover:bg-gold-400"
+                >
+                  <Download className="h-4 w-4" /> Download
+                </a>
+              )}
             </div>
           </div>
 
@@ -289,7 +291,7 @@ export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Gr
           <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{heading}</h2>
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
             Move your cursor over a card for a 3D effect. Click or tap the card to flip it, preview
-            it in full size, or download the original visiting card.
+            it in full size. Uploaded originals can also be downloaded when available.
           </p>
         </Reveal>
 
@@ -339,13 +341,15 @@ export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Gr
                     >
                       <Eye className="h-4 w-4" /> Preview
                     </button>
-                    <a
-                      href={downloadHref(downloadUrl, downloadName)}
-                      download={downloadName}
-                      className="inline-flex items-center gap-2 rounded-full border border-gold-500/60 bg-gold-500/10 px-4 py-2.5 text-xs font-bold text-gold-300 transition-colors hover:bg-gold-500 hover:text-navy-950"
-                    >
-                      <Download className="h-4 w-4" /> Download
-                    </a>
+                    {downloadUrl && (
+                      <a
+                        href={downloadHref(downloadUrl, downloadName)}
+                        download={downloadName}
+                        className="inline-flex items-center gap-2 rounded-full border border-gold-500/60 bg-gold-500/10 px-4 py-2.5 text-xs font-bold text-gold-300 transition-colors hover:bg-gold-500 hover:text-navy-950"
+                      >
+                        <Download className="h-4 w-4" /> Download
+                      </a>
+                    )}
                     {card.phone && (
                       <a
                         href={buildTelHref(card.phone)}
