@@ -1,18 +1,12 @@
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Building2, Cpu, Package } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { siteContent } from '../data/siteContent';
 import { useSiteData } from '../context/SiteDataContext';
 
-const iconMap = {
-  package: Package,
-  building: Building2,
-  cpu: Cpu,
-};
-
 /**
  * Premium "Three Specialized Companies. One Trusted Group." showcase.
- * - Large rounded 16:10 corporate photographs with subtle dark overlay & hover zoom
+ * - Large portrait company visuals with numbered badges, icons, and hover zoom
  * - Staggered scroll-triggered entrance honoring prefers-reduced-motion
  * - Full-card clickable navigation:
  *     01 Eagle Enterprises -> /eagle-enterprises ("View Services")
@@ -83,7 +77,6 @@ export function CompaniesOverview() {
         {/* Company Cards Grid: 1 col mobile, 2 cols tablet, 3 cols desktop */}
         <div className="mt-12 grid grid-cols-1 gap-7 md:grid-cols-2 lg:mt-14 lg:grid-cols-3 lg:gap-8">
           {companies.map((company, idx) => {
-            const Icon = iconMap[company.icon] || Package;
             const isExternal = Boolean(company.externalUrl);
             const actionLabel = isExternal
               ? companiesSection.viewWebsiteLabel
@@ -94,8 +87,9 @@ export function CompaniesOverview() {
 
             const innerContent = (
               <>
-                {/* Top Photo Frame (16:10 consistent ratio) */}
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-navy-900">
+                {/* Top visual frame: each panel from the supplied three-company image
+                    already includes its number and service icon. */}
+                <div className="relative aspect-[421/488] w-full overflow-hidden bg-white">
                   {company.cardImage && (
                     <img
                       src={company.cardImage}
@@ -108,22 +102,6 @@ export function CompaniesOverview() {
                       }`}
                     />
                   )}
-
-                  {/* Subtle dark gradient overlay for visual polish & crisp badge contrast */}
-                  <div
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-950/75 via-navy-900/15 to-transparent"
-                    aria-hidden="true"
-                  />
-
-                  {/* Index pill (top-right) */}
-                  <span className="absolute right-4 top-4 rounded-full border border-white/25 bg-navy-950/75 px-3 py-1 font-display text-xs font-bold tracking-widest text-gold-300 backdrop-blur-sm">
-                    {company.index}
-                  </span>
-
-                  {/* Floating icon badge (bottom-left) */}
-                  <span className="absolute bottom-4 left-4 flex h-11 w-11 items-center justify-center rounded-xl border border-gold-400/35 bg-navy-900/90 text-gold-400 shadow-lg backdrop-blur-sm transition-colors duration-300 group-hover:border-gold-500 group-hover:bg-gold-500 group-hover:text-navy-950 group-focus-visible:bg-gold-500 group-focus-visible:text-navy-950">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
                 </div>
 
                 {/* Animated Gold Accent Line */}

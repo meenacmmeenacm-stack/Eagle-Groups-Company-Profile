@@ -150,9 +150,9 @@ export const siteContent = {
         'Dependable sourcing, commercial trading, and coordinated project support designed to keep your operations and active sites supplied on time and at a fair price.',
       visualType: 'enterprises',
       icon: 'package',
-      cardImage: '/images/company-enterprises.jpg',
+      cardImage: '/images/company-enterprises.svg',
       cardImageAlt:
-        'Organised industrial warehouse aisle with tall steel shelving racks, stacked boxes, and staff managing inventory and logistics',
+        'Warehouse professional checking inventory between tall industrial storage racks',
       fullLogoSrc: '/eagle-enterprises-logo.jpg',
       fullLogoAlt: 'Eagle Enterprises official golden eagle crest logo',
       serving: 'Commercial Businesses, Contractors & Institutions across Bengaluru & Karnataka',
@@ -234,9 +234,9 @@ export const siteContent = {
         'Organized housekeeping, alert security personnel, preventive facility maintenance, and dependable manpower supply to keep your premises clean, safe, and running smoothly.',
       visualType: 'facility',
       icon: 'building',
-      cardImage: '/images/company-facility.jpg',
+      cardImage: '/images/company-facility.svg',
       cardImageAlt:
-        'Uniformed commercial housekeeping staff maintaining the gleaming floor of a bright modern office building',
+        'Facility technician servicing rooftop air-conditioning equipment',
       serving: 'Offices, Residential Communities, Warehouses & Institutions',
       services: [
         {
@@ -316,9 +316,9 @@ export const siteContent = {
         'Practical technology services covering CCTV surveillance, dependable office networking, responsive IT support, and custom software and websites built for everyday business needs.',
       visualType: 'visiontech',
       icon: 'cpu',
-      cardImage: '/images/company-vision-tech.jpg',
+      cardImage: '/images/company-vision-tech.svg',
       cardImageAlt:
-        'Structured blue Ethernet network cables connected into an active enterprise network switch panel',
+        'Technology professional reviewing server racks and network connections',
       serving: 'Offices, Retail Sites, Warehouses & Growing Organizations',
       services: [
         {
