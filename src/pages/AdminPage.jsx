@@ -1,0 +1,828 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Activity,
+  AlertCircle,
+  Bell,
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  ExternalLink,
+  FileDown,
+  Globe,
+  Home,
+  Image as ImageIcon,
+  Inbox,
+  Info,
+  LayoutDashboard,
+  LayoutTemplate,
+  LogOut,
+  Menu,
+  MessageSquareHeart,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  ShieldCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import { EagleLogo } from '../components/EagleLogo';
+import { PageMeta } from '../components/PageMeta';
+import { AdminLogin } from '../components/admin/AdminLogin';
+import { AdminDashboardTab } from '../components/admin/AdminDashboardTab';
+import { AdminCompaniesTab } from '../components/admin/AdminCompaniesTab';
+import { AdminHomePageTab } from '../components/admin/AdminHomePageTab';
+import { AdminAboutTab } from '../components/admin/AdminAboutTab';
+import { AdminItemsTab } from '../components/admin/AdminItemsTab';
+import { AdminEnquiriesTab } from '../components/admin/AdminEnquiriesTab';
+import { AdminFeedbackTab } from '../components/admin/AdminFeedbackTab';
+import { AdminBrochuresTab } from '../components/admin/AdminBrochuresTab';
+import { AdminMediaTab } from '../components/admin/AdminMediaTab';
+import { AdminBannersTab } from '../components/admin/AdminBannersTab';
+import { AdminSeoTab } from '../components/admin/AdminSeoTab';
+import { AdminUsersTab } from '../components/admin/AdminUsersTab';
+import { AdminSettingsTab } from '../components/admin/AdminSettingsTab';
+import { AdminActivityLogsTab } from '../components/admin/AdminActivityLogsTab';
+import { useSiteData } from '../context/SiteDataContext';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+
+const ROLE_LABELS = {
+  super_admin: 'Super Admin',
+  admin: 'Admin',
+  content_manager: 'Content Manager',
+  enquiry_manager: 'Enquiry Manager',
+};
+
+const NAV_ITEMS = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['super_admin', 'admin', 'content_manager', 'enquiry_manager'] },
+  { id: 'companies', label: 'Company Management', icon: Building2, roles: ['super_admin', 'admin', 'content_manager'] },
+  { id: 'home-page', label: 'Home Page Management', icon: Home, roles: ['super_admin', 'admin', 'content_manager'] },
+  { id: 'about', label: 'About Us Management', icon: Info, roles: ['super_admin', 'admin', 'content_manager'] },
+  { id: 'services', label: 'Services Management', icon: Briefcase, roles: ['super_admin', 'admin', 'content_manager'] },
+  { id: 'enquiries', label: 'Enquiry Management', icon: Inbox, roles: ['super_admin', 'admin', 'enquiry_manager'] },
+  { id: 'feedback', label: 'Feedback Management', icon: MessageSquareHeart, roles: ['super_admin', 'admin', 'enquiry_manager'] },
+  { id: 'brochures', label: 'Brochure Management', icon: FileDown, roles: ['super_admin', 'admin', 'content_manager'] },
+  { id: 'media', label: 'Image & Media', icon: ImageIcon, roles: ['super_admin', 'admin', 'content_manager'] },
+  { id: 'banners', label: 'Banner Management', icon: LayoutTemplate, roles: ['super_admin', 'admin', 'content_manager'] },
+  { id: 'seo', label: 'SEO Management', icon: Globe, roles: ['super_admin', 'admin', 'content_manager'] },
+  { id: 'users', label: 'User Management', icon: Users, roles: ['super_admin'] },
+  { id: 'settings', label: 'Website Settings', icon: Settings, roles: ['super_admin', 'admin'] },
+  { id: 'activity-logs', label: 'Activity Logs', icon: Activity, roles: ['super_admin', 'admin'] },
+];
+
+export function AdminPage() {
+  const { settings, homeContent, refreshSiteData } = useSiteData();
+
+  const [authChecking, setAuthChecking] = useState(isSupabaseConfigured);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [session, setSession] = useState(null);
+  const [adminRole, setAdminRole] = useState(null);
+  const [authError, setAuthError] = useState('');
+
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const [pageViews, setPageViews] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [aboutContent, setAboutContent] = useState(null);
+  const [services, setServices] = useState([]);
+  const [enquiries, setEnquiries] = useState([]);
+  const [feedback, setFeedback] = useState([]);
+  const [brochures, setBrochures] = useState([]);
+  const [mediaItems, setMediaItems] = useState([]);
+  const [banners, setBanners] = useState([]);
+  const [seoRows, setSeoRows] = useState([]);
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [activityLogs, setActivityLogs] = useState([]);
+
+  const showToast = useCallback((type, message) => {
+    setToast({ type, message });
+    setTimeout(() => {
+      setToast((prev) => (prev?.message === message ? null : prev));
+    }, 4500);
+  }, []);
+
+  const logActivity = useCallback(async (action, entity_type = 'system', entity_id = '', details = '') => {
+    if (!supabase) return;
+    try {
+      await supabase.rpc('log_admin_activity', {
+        p_action: action,
+        p_entity_type: entity_type,
+        p_entity_id: String(entity_id || ''),
+        p_details: details,
+      });
+    } catch {
+      // Ignore audit failures so main user actions succeed cleanly
+    }
+  }, []);
+
+  const loadAdminData = useCallback(async (role) => {
+    if (!supabase) return;
+    setDataLoading(true);
+    try {
+      const canContent = ['super_admin', 'admin', 'content_manager'].includes(role);
+      const canEnq = ['super_admin', 'admin', 'enquiry_manager'].includes(role);
+      const isSuperOrAdmin = ['super_admin', 'admin'].includes(role);
+
+      const tasks = [
+        supabase.from('page_views').select('id, page_path, created_at').order('created_at', { ascending: false }).limit(2000),
+        supabase.from('companies').select('*').order('sort_order', { ascending: true }),
+        supabase.from('about_content').select('*').eq('id', 1).maybeSingle(),
+        supabase.from('company_services').select('*').order('sort_order', { ascending: true }),
+        canEnq ? supabase.from('enquiries').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
+        canEnq ? supabase.from('feedback').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
+        canContent ? supabase.from('brochures').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
+        canContent ? supabase.from('media_library').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
+        canContent ? supabase.from('banners').select('*').order('sort_order', { ascending: true }) : Promise.resolve({ data: [] }),
+        canContent ? supabase.from('seo_settings').select('*').order('page_slug', { ascending: true }) : Promise.resolve({ data: [] }),
+        role === 'super_admin' ? supabase.from('admin_users').select('*').order('created_at', { ascending: true }) : Promise.resolve({ data: [] }),
+        isSuperOrAdmin ? supabase.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(150) : Promise.resolve({ data: [] }),
+      ];
+
+      const [pvRes, coRes, abRes, srvRes, enqRes, fbRes, brRes, medRes, bnRes, seoRes, usrRes, logRes] = await Promise.all(tasks);
+
+      if (!pvRes.error) setPageViews(pvRes.data || []);
+      if (!coRes.error) setCompanies(coRes.data || []);
+      if (!abRes.error && abRes.data) setAboutContent(abRes.data);
+      if (!srvRes.error) setServices(srvRes.data || []);
+      if (!enqRes.error) setEnquiries(enqRes.data || []);
+      if (!fbRes.error) setFeedback(fbRes.data || []);
+      if (!brRes.error) setBrochures(brRes.data || []);
+      if (!medRes.error) setMediaItems(medRes.data || []);
+      if (!bnRes.error) setBanners(bnRes.data || []);
+      if (!seoRes.error) setSeoRows(seoRes.data || []);
+      if (!usrRes.error) setAdminUsers(usrRes.data || []);
+      if (!logRes.error) setActivityLogs(logRes.data || []);
+    } finally {
+      setDataLoading(false);
+    }
+  }, []);
+
+  const verifyAdminSession = useCallback(
+    async (candidateSession, isFreshLogin = false) => {
+      if (!candidateSession || !supabase) {
+        setSession(null);
+        setAdminRole(null);
+        setAuthChecking(false);
+        return;
+      }
+      try {
+        const { data: role, error } = await supabase.rpc('get_my_admin_role');
+        if (error || !role || !ROLE_LABELS[role]) {
+          await supabase.auth.signOut();
+          setSession(null);
+          setAdminRole(null);
+          setAuthError('Access denied: this account is inactive or lacks an approved admin role.');
+          return;
+        }
+        setAuthError('');
+        setSession(candidateSession);
+        setAdminRole(role);
+        if (isFreshLogin) {
+          await logActivity('Admin Login', 'auth', candidateSession.user?.id, `Signed in as ${ROLE_LABELS[role]}`);
+        }
+        await loadAdminData(role);
+      } catch {
+        await supabase.auth.signOut();
+        setSession(null);
+        setAdminRole(null);
+        setAuthError('Unable to verify administrator privileges.');
+      } finally {
+        setAuthChecking(false);
+      }
+    },
+    [loadAdminData, logActivity]
+  );
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) {
+      setAuthChecking(false);
+      return undefined;
+    }
+    let mounted = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      if (window.location.hash.includes('type=recovery')) {
+        setRecoveryMode(true);
+        setAuthChecking(false);
+        return;
+      }
+      verifyAdminSession(data.session, false);
+    });
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!mounted) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+        setAuthChecking(false);
+      } else if (event === 'SIGNED_OUT') {
+        setSession(null);
+        setAdminRole(null);
+        setEnquiries([]);
+        setAdminUsers([]);
+      } else if (event === 'TOKEN_REFRESHED' && nextSession) {
+        setSession(nextSession);
+      }
+    });
+    return () => {
+      mounted = false;
+      subscription?.subscription?.unsubscribe();
+    };
+  }, [verifyAdminSession]);
+
+  const handleLogout = async () => {
+    if (supabase) {
+      await logActivity('Admin Logout', 'auth', session?.user?.id, 'Signed out');
+      await supabase.auth.signOut();
+    }
+    setSession(null);
+    setAdminRole(null);
+    setActiveTab('dashboard');
+    setMobileMenuOpen(false);
+  };
+
+  // Generic helper to run mutation, refresh data, toast & log
+  const runMutation = async (fn, successMsg, action, entityType, entityId = '', details = '') => {
+    const { error } = await fn();
+    if (error) {
+      showToast('error', error.message || 'Operation failed.');
+      return false;
+    }
+    await logActivity(action, entityType, entityId, details);
+    await Promise.all([loadAdminData(adminRole), refreshSiteData()]);
+    showToast('success', successMsg);
+    return true;
+  };
+
+  if (authChecking) {
+    return (
+      <>
+        <PageMeta title="Admin Portal — Eagle Groups" noIndex />
+        <div className="flex min-h-screen items-center justify-center bg-navy-900 text-sm text-gold-400">
+          Verifying session…
+        </div>
+      </>
+    );
+  }
+
+  if (!session || recoveryMode) {
+    return (
+      <>
+        <PageMeta title="Admin Login — Eagle Groups" noIndex />
+        <AdminLogin
+          externalError={authError}
+          recoveryMode={recoveryMode}
+          onLoginSuccess={(s) => verifyAdminSession(s, true)}
+          onPasswordUpdated={async () => {
+            setRecoveryMode(false);
+            window.history.replaceState(null, '', '/admin');
+            const { data } = await supabase.auth.getSession();
+            await verifyAdminSession(data.session, true);
+          }}
+        />
+      </>
+    );
+  }
+
+  const visibleNav = NAV_ITEMS.filter((item) => item.roles.includes(adminRole));
+  const currentMeta = NAV_ITEMS.find((item) => item.id === activeTab) || NAV_ITEMS[0];
+  const newEnqCount = enquiries.filter((e) => e.status === 'New').length;
+  const pendingFbCount = feedback.filter((f) => f.status === 'Pending').length;
+  const totalAlerts = newEnqCount + pendingFbCount;
+
+  const selectTab = (id) => {
+    setActiveTab(id);
+    setMobileMenuOpen(false);
+  };
+
+  const renderSidebar = (collapsed = false) => (
+    <div className="flex h-full flex-col">
+      <div
+        className={`flex h-16 items-center border-b border-white/10 px-4 ${
+          collapsed ? 'justify-center' : 'justify-between'
+        }`}
+      >
+        {!collapsed && <EagleLogo name="Eagle Groups" subtitle="" variant="light" />}
+        <button
+          type="button"
+          onClick={() => setSidebarCollapsed((p) => !p)}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="hidden h-8 w-8 items-center justify-center rounded-lg border border-white/15 text-slate-300 hover:border-gold-400 hover:text-gold-400 lg:inline-flex"
+        >
+          {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-label="Close sidebar"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 text-slate-300 lg:hidden"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <nav aria-label="Admin navigation" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        {visibleNav.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          const badge =
+            item.id === 'enquiries' ? newEnqCount : item.id === 'feedback' ? pendingFbCount : 0;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              title={collapsed ? item.label : undefined}
+              onClick={() => selectTab(item.id)}
+              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[0.8125rem] font-semibold transition-colors ${
+                collapsed ? 'justify-center' : 'justify-between'
+              } ${
+                active
+                  ? 'bg-gold-500 text-navy-950'
+                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-3 truncate">
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {!collapsed && <span className="truncate">{item.label}</span>}
+              </span>
+              {!collapsed && badge > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[0.65rem] font-bold ${
+                    active ? 'bg-navy-950 text-gold-400' : 'bg-gold-500 text-navy-950'
+                  }`}
+                >
+                  {badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          title={collapsed ? 'Logout' : undefined}
+          onClick={handleLogout}
+          className={`mt-4 flex w-full items-center gap-3 rounded-lg border-t border-white/10 px-3 pt-4 pb-2 text-[0.8125rem] font-semibold text-slate-300 hover:text-gold-400 ${
+            collapsed ? 'justify-center' : ''
+          }`}
+        >
+          <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {!collapsed && <span>Logout</span>}
+        </button>
+      </nav>
+
+      {!collapsed && (
+        <div className="border-t border-white/10 p-4 text-xs">
+          <div className="flex items-center gap-2 text-gold-400">
+            <ShieldCheck className="h-4 w-4 shrink-0" />
+            <span className="font-semibold">{ROLE_LABELS[adminRole] || adminRole}</span>
+          </div>
+          <p className="mt-1 truncate text-slate-400">{session.user?.email}</p>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-surface-muted text-ink-primary">
+      <PageMeta title={`${currentMeta.label} — Eagle Groups Admin`} noIndex />
+
+      <aside
+        className={`hidden shrink-0 bg-navy-900 text-white transition-[width] duration-200 lg:block ${
+          sidebarCollapsed ? 'w-[74px]' : 'w-64'
+        }`}
+      >
+        <div className="sticky top-0 h-screen">{renderSidebar(sidebarCollapsed)}</div>
+      </aside>
+
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-navy-950/70 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)} />
+          <aside className="relative z-10 h-full w-64 bg-navy-900 text-white shadow-2xl">
+            {renderSidebar(false)}
+          </aside>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-line-subtle bg-white px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open menu"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line-subtle text-navy-900 lg:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <h1 className="truncate font-display text-lg font-bold text-navy-900 sm:text-xl">
+              {currentMeta.label}
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => selectTab(newEnqCount > 0 ? 'enquiries' : 'feedback')}
+              aria-label="Notifications"
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-navy-900 hover:border-gold-500"
+            >
+              <Bell className="h-4 w-4" />
+              {totalAlerts > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-gold-500 px-1 text-[0.6rem] font-bold text-navy-950">
+                  {totalAlerts}
+                </span>
+              )}
+            </button>
+            <Link
+              to="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-navy-900 hover:border-gold-500"
+            >
+              <span className="hidden sm:inline">View website</span>
+              <ExternalLink className="h-3.5 w-3.5 text-gold-600" />
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-md bg-navy-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-gold-500 hover:text-navy-950"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {toast && (
+            <div
+              role="status"
+              className={`mb-6 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium shadow-sm ${
+                toast.type === 'error'
+                  ? 'border-red-200 bg-red-50 text-red-800'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              }`}
+            >
+              {toast.type === 'error' ? <AlertCircle className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
+              <span>{toast.message}</span>
+            </div>
+          )}
+
+          {dataLoading && (
+            <p className="mb-4 text-xs font-medium text-ink-secondary">Syncing live database…</p>
+          )}
+
+          {activeTab === 'dashboard' && (
+            <AdminDashboardTab
+              pageViews={pageViews}
+              enquiries={enquiries}
+              feedback={feedback}
+              brochures={brochures}
+              services={services}
+              companies={companies}
+              activityLogs={activityLogs}
+              onNavigate={selectTab}
+            />
+          )}
+
+          {activeTab === 'companies' && (
+            <AdminCompaniesTab
+              companies={companies}
+              onSaveCompany={(fields) =>
+                runMutation(
+                  () => supabase.from('companies').upsert(fields, { onConflict: 'slug' }),
+                  `${fields.name} profile updated.`,
+                  'Updated company',
+                  'companies',
+                  fields.slug,
+                  fields.name
+                )
+              }
+            />
+          )}
+
+          {activeTab === 'home-page' && (
+            <AdminHomePageTab
+              homeContent={homeContent}
+              onSaveHomeContent={(fields) =>
+                runMutation(
+                  () => supabase.from('site_home_content').upsert({ id: 1, ...fields }, { onConflict: 'id' }),
+                  'Home Page content published.',
+                  'Updated Home Page',
+                  'site_home_content',
+                  '1',
+                  fields.hero_headline
+                )
+              }
+            />
+          )}
+
+          {activeTab === 'about' && (
+            <AdminAboutTab
+              aboutContent={aboutContent}
+              onSaveAbout={(fields) =>
+                runMutation(
+                  () => supabase.from('about_content').upsert({ id: 1, ...fields }, { onConflict: 'id' }),
+                  'About Us content updated.',
+                  'Updated About Us',
+                  'about_content',
+                  '1',
+                  'Updated company profile & mission/vision'
+                )
+              }
+            />
+          )}
+
+          {activeTab === 'services' && (
+            <AdminItemsTab
+              kind="service"
+              items={services}
+              onSaveItem={({ id, ...fields }) =>
+                runMutation(
+                  () =>
+                    id
+                      ? supabase.from('company_services').update(fields).eq('id', id)
+                      : supabase.from('company_services').insert([fields]),
+                  id ? 'Service updated.' : 'Service added.',
+                  id ? 'Updated service' : 'Created service',
+                  'company_services',
+                  id || '',
+                  fields.title
+                )
+              }
+              onDeleteItem={(id) =>
+                runMutation(
+                  () => supabase.from('company_services').delete().eq('id', id),
+                  'Service deleted.',
+                  'Deleted service',
+                  'company_services',
+                  id
+                )
+              }
+              onTogglePublish={(item) =>
+                runMutation(
+                  () =>
+                    supabase
+                      .from('company_services')
+                      .update({ is_published: item.is_published === false })
+                      .eq('id', item.id),
+                  item.is_published === false ? 'Service published.' : 'Service hidden.',
+                  item.is_published === false ? 'Published service' : 'Hidden service',
+                  'company_services',
+                  item.id,
+                  item.title
+                )
+              }
+              onReorder={async (curr, targ, co, to) => {
+                await Promise.all([
+                  supabase.from('company_services').update({ sort_order: to }).eq('id', curr.id),
+                  supabase.from('company_services').update({ sort_order: co }).eq('id', targ.id),
+                ]);
+                await Promise.all([loadAdminData(adminRole), refreshSiteData()]);
+                showToast('success', 'Order updated.');
+              }}
+            />
+          )}
+
+          {activeTab === 'enquiries' && (
+            <AdminEnquiriesTab
+              enquiries={enquiries}
+              onUpdateStatus={(id, status) =>
+                runMutation(
+                  () => supabase.from('enquiries').update({ status }).eq('id', id),
+                  `Enquiry marked as ${status}.`,
+                  'Enquiry status changed',
+                  'enquiries',
+                  id,
+                  `Status -> ${status}`
+                )
+              }
+              onUpdateNotes={(id, internal_notes) =>
+                runMutation(
+                  () => supabase.from('enquiries').update({ internal_notes }).eq('id', id),
+                  'Internal note saved.',
+                  'Updated enquiry note',
+                  'enquiries',
+                  id
+                )
+              }
+              onDeleteEnquiry={(id) =>
+                runMutation(
+                  () => supabase.from('enquiries').delete().eq('id', id),
+                  'Enquiry deleted.',
+                  'Deleted enquiry',
+                  'enquiries',
+                  id
+                )
+              }
+            />
+          )}
+
+          {activeTab === 'feedback' && (
+            <AdminFeedbackTab
+              feedback={feedback}
+              onUpdateFeedback={(id, patch) =>
+                runMutation(
+                  () => supabase.from('feedback').update(patch).eq('id', id),
+                  'Feedback updated.',
+                  'Updated feedback',
+                  'feedback',
+                  id,
+                  JSON.stringify(patch)
+                )
+              }
+              onDeleteFeedback={(id) =>
+                runMutation(
+                  () => supabase.from('feedback').delete().eq('id', id),
+                  'Feedback deleted.',
+                  'Deleted feedback',
+                  'feedback',
+                  id
+                )
+              }
+            />
+          )}
+
+          {activeTab === 'brochures' && (
+            <AdminBrochuresTab
+              brochures={brochures}
+              onSaveBrochure={(payload) =>
+                runMutation(
+                  () => supabase.from('brochures').insert([payload]),
+                  'Brochure uploaded.',
+                  'Uploaded brochure',
+                  'brochures',
+                  '',
+                  payload.title
+                )
+              }
+              onToggleBrochure={(b) =>
+                runMutation(
+                  () => supabase.from('brochures').update({ is_published: !b.is_published }).eq('id', b.id),
+                  b.is_published ? 'Brochure hidden.' : 'Brochure published.',
+                  'Toggled brochure',
+                  'brochures',
+                  b.id,
+                  b.title
+                )
+              }
+              onDeleteBrochure={async (b) => {
+                await supabase.storage.from('site-media').remove([b.file_path]);
+                await runMutation(
+                  () => supabase.from('brochures').delete().eq('id', b.id),
+                  'Brochure deleted.',
+                  'Deleted brochure',
+                  'brochures',
+                  b.id,
+                  b.title
+                );
+              }}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === 'media' && (
+            <AdminMediaTab
+              mediaItems={mediaItems}
+              homeContent={homeContent}
+              userId={session.user?.id}
+              onRefresh={() => loadAdminData(adminRole)}
+              onAssignEnterpriseMedia={(partial) =>
+                runMutation(
+                  () =>
+                    supabase
+                      .from('site_home_content')
+                      .upsert({ id: 1, ...homeContent, ...partial }, { onConflict: 'id' }),
+                  'Hero media updated.',
+                  'Updated hero media',
+                  'site_home_content',
+                  '1',
+                  Object.keys(partial).join(', ')
+                )
+              }
+              onUpdateMediaMeta={(id, patch) =>
+                runMutation(
+                  () => supabase.from('media_library').update(patch).eq('id', id),
+                  'Media updated.',
+                  'Updated media metadata',
+                  'media_library',
+                  id,
+                  patch.title
+                )
+              }
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === 'banners' && (
+            <AdminBannersTab
+              banners={banners}
+              onSaveBanner={({ id, ...fields }) =>
+                runMutation(
+                  () =>
+                    id
+                      ? supabase.from('banners').update(fields).eq('id', id)
+                      : supabase.from('banners').insert([fields]),
+                  id ? 'Banner updated.' : 'Banner added.',
+                  id ? 'Updated banner' : 'Created banner',
+                  'banners',
+                  id || '',
+                  fields.heading
+                )
+              }
+              onDeleteBanner={(id) =>
+                runMutation(
+                  () => supabase.from('banners').delete().eq('id', id),
+                  'Banner deleted.',
+                  'Deleted banner',
+                  'banners',
+                  id
+                )
+              }
+            />
+          )}
+
+          {activeTab === 'seo' && (
+            <AdminSeoTab
+              seoRows={seoRows}
+              onSaveSeo={(fields) =>
+                runMutation(
+                  () => supabase.from('seo_settings').upsert(fields, { onConflict: 'page_slug' }),
+                  'SEO settings saved.',
+                  'Updated SEO',
+                  'seo_settings',
+                  fields.page_slug,
+                  fields.page_title
+                )
+              }
+            />
+          )}
+
+          {activeTab === 'users' && (
+            <AdminUsersTab
+              currentUserId={session.user?.id}
+              role={adminRole}
+              users={adminUsers}
+              onAddUserByEmail={async (targetEmail, targetRole, targetFullName) => {
+                const { error } = await supabase.rpc('admin_add_user_by_email', {
+                  target_email: targetEmail,
+                  target_role: targetRole,
+                  target_full_name: targetFullName,
+                });
+                if (error) {
+                  showToast('error', error.message);
+                  return false;
+                }
+                await logActivity('Authorized user', 'admin_users', targetEmail, `Role: ${targetRole}`);
+                await loadAdminData(adminRole);
+                showToast('success', `Granted ${ROLE_LABELS[targetRole]} access to ${targetEmail}.`);
+                return true;
+              }}
+              onUpdateUser={(userId, patch) =>
+                runMutation(
+                  () => supabase.from('admin_users').update(patch).eq('user_id', userId),
+                  'User updated.',
+                  'Updated user',
+                  'admin_users',
+                  userId,
+                  JSON.stringify(patch)
+                )
+              }
+              onRemoveUser={(userId) =>
+                runMutation(
+                  () => supabase.from('admin_users').delete().eq('user_id', userId),
+                  'Admin access revoked.',
+                  'Revoked user access',
+                  'admin_users',
+                  userId
+                )
+              }
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === 'settings' && (
+            <AdminSettingsTab
+              settings={settings}
+              onSaveSettings={(fields) =>
+                runMutation(
+                  () => supabase.from('site_settings').upsert({ id: 1, ...fields }, { onConflict: 'id' }),
+                  'Website settings saved.',
+                  'Updated website settings',
+                  'site_settings',
+                  '1',
+                  fields.email
+                )
+              }
+            />
+          )}
+
+          {activeTab === 'activity-logs' && <AdminActivityLogsTab logs={activityLogs} />}
+        </main>
+      </div>
+    </div>
+  );
+}

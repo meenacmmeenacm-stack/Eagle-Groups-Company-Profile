@@ -1,0 +1,66 @@
+/**
+ * Helpers for contact links (mailto, tel, WhatsApp, Google Maps) and safe CSV export.
+ */
+
+export function buildTelHref(phone = '') {
+  const cleaned = phone.replace(/[^\d+]/g, '');
+  return cleaned ? `tel:${cleaned}` : '#';
+}
+
+export function buildMailtoHref(email = '', subject = 'Enquiry — Eagle Groups') {
+  const trimmed = email.trim();
+  if (!trimmed) return '#';
+  return `mailto:${trimmed}?subject=${encodeURIComponent(subject)}`;
+}
+
+export function buildWhatsAppHref(phoneOrDigits = '', message = 'Hello Eagle Groups, I would like to enquire about your services.') {
+  const digits = phoneOrDigits.replace(/\D/g, '');
+  if (!digits) return '#';
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+
+export function buildGoogleMapsEmbedUrl(address = '') {
+  return `https://www.google.com/maps?q=${encodeURIComponent(address)}&output=embed`;
+}
+
+export function buildGoogleMapsDirectionsUrl(address = '') {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
+}
+
+/**
+ * Escapes CSV cells and neutralizes spreadsheet formula injection (CWE-1236).
+ */
+function sanitizeCsvCell(value) {
+  const raw = value == null ? '' : String(value);
+  const formulaSafe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${formulaSafe.replaceAll('"', '""')}"`;
+}
+
+export function exportEnquiriesToCsv(enquiries, filename = 'eagle-groups-enquiries.csv') {
+  const headers = ['Date', 'Status', 'Company', 'Name', 'Email', 'Phone', 'Message', 'Internal Notes'];
+  const rows = enquiries.map((item) => [
+    item.created_at ? new Date(item.created_at).toISOString() : '',
+    item.status || '',
+    item.company || '',
+    item.name || '',
+    item.email || '',
+    item.phone || '',
+    item.message || '',
+    item.internal_notes || '',
+  ]);
+
+  const csvContent = [
+    headers.map(sanitizeCsvCell).join(','),
+    ...rows.map((row) => row.map(sanitizeCsvCell).join(',')),
+  ].join('\r\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}

@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-950: #0a1424;
+  --color-navy-900: #101e35;
+  --color-navy-800: #162946;
+  --color-navy-700: #20395f;
+  --color-navy-600: #2e4e7d;
+
+  --color-gold-300: #e7ce88;
+  --color-gold-400: #dec06f;
+  --color-gold-500: #d0ac51;
+  --color-gold-600: #9f7c28;
+  --color-gold-700: #7f601d;
+
+  --color-surface-muted: #f5f7fa;
+  --color-ink-primary: #101e35;
+  --color-ink-secondary: #526174;
+  --color-line-subtle: #e2e8f0;
+
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-ink-primary);
+    background-color: #ffffff;
+    scroll-padding-top: 5.5rem;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold-500);
+    outline-offset: 3px;
+  }
+}
+
+/* Smooth reduced-motion fallback for CSS scroll behavior */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.bg-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
