@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Mail, MapPin, Phone, Rotate3D } from 'lucide-react';
-import { EagleLogo } from './EagleLogo';
+import { EagleLogoMark } from './EagleLogo';
 
 function GeneratedFace({ card, companyName, side }) {
   const isBack = side === 'back';
@@ -14,10 +14,15 @@ function GeneratedFace({ card, companyName, side }) {
     >
       <div className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full border border-gold-500/25" />
       <div className="pointer-events-none absolute -bottom-24 -left-16 h-56 w-56 rounded-full border border-white/10" />
-      <div className="relative flex items-start justify-between gap-4">
-        <EagleLogo name={companyName || 'Eagle Vision Tech'} subtitle="" variant="light" />
-        <span className="rounded-full border border-gold-500/50 bg-gold-500/10 px-2.5 py-1 text-[0.58rem] font-bold uppercase tracking-[0.16em] text-gold-300">
-          {isBack ? 'Connect' : 'Manager'}
+      <div className="relative flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <EagleLogoMark className="h-10 w-10 shrink-0 sm:h-12 sm:w-12" />
+          <span className="truncate whitespace-nowrap font-display text-base font-bold tracking-tight text-white sm:text-xl">
+            {companyName || 'Eagle Vision Tech'}
+          </span>
+        </div>
+        <span className="max-w-[38%] shrink-0 truncate rounded-full border border-gold-500/50 bg-gold-500/10 px-2.5 py-1 text-[0.58rem] font-bold uppercase tracking-[0.14em] text-gold-300">
+          {isBack ? 'Connect' : card?.designation || 'Designation'}
         </span>
       </div>
 
@@ -40,12 +45,13 @@ function GeneratedFace({ card, companyName, side }) {
       ) : (
         <div className="relative">
           <p className="font-display text-xl font-bold leading-tight sm:text-3xl">
-            {card?.manager_name || 'Manager Name'}
+            {card?.manager_name || 'Your Name'}
           </p>
-          <p className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-gold-400 sm:text-sm">
-            {card?.designation || 'Manager'}
-            {card?.department ? ` · ${card.department}` : ''}
-          </p>
+          {card?.department && (
+            <p className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-gold-400 sm:text-sm">
+              {card.department}
+            </p>
+          )}
           <div className="mt-4 h-0.5 w-16 bg-gold-500" />
         </div>
       )}
