@@ -26,7 +26,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const ORIGINAL_TYPES = [...IMAGE_TYPES, 'application/pdf'];
-const MAX_CARD_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_CARD_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_ORIGINAL_BYTES = 15 * 1024 * 1024;
 
 const EMPTY_FORM = {
@@ -56,6 +56,18 @@ function extensionFor(file) {
   return 'jpg';
 }
 
+function normalizedMimeType(file) {
+  if (file.type === 'image/jpg') return 'image/jpeg';
+  if (file.type) return file.type;
+  const extension = extensionFor(file);
+  return {
+    jpg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    pdf: 'application/pdf',
+  }[extension] || '';
+}
+
 function readImageDimensions(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -74,29 +86,39 @@ function readImageDimensions(file) {
 }
 
 async function validateCardImage(file, label) {
-  if (!IMAGE_TYPES.includes(file.type)) {
-    throw new Error(`${label} must be a JPG, PNG, or WebP image. PDF is allowed only in the optional Original file field.`);
+  if (!IMAGE_TYPES.includes(normalizedMimeType(file))) {
+    throw new Error(
+      `${label} must be a JPG, PNG, or WebP image. A PDF cannot be used for the 3D flip; upload the PDF in the optional Original file field and upload the front design as JPG/PNG here.`
+    );
   }
   if (file.size > MAX_CARD_IMAGE_BYTES) {
-    throw new Error(`${label} must be 5 MB or smaller. Current size: ${formatBytes(file.size)}.`);
+    throw new Error(`${label} must be 10 MB or smaller. Current size: ${formatBytes(file.size)}.`);
   }
   const { width, height } = await readImageDimensions(file);
   const ratio = width / height;
-  if (width < 700 || height < 400) {
+  if (width < 500 || height < 286) {
     throw new Error(
-      `${label} is too small (${width} × ${height}px). Upload at least 700 × 400px; 1050 × 600px or 2100 × 1200px is recommended.`
+      `${label} is too small (${width} × ${height}px). Upload at least 500 × 286px; 1050 × 600px or 2100 × 1200px is recommended for a sharp card.`
     );
   }
-  if (ratio < 1.5 || ratio > 2.05) {
+  if (ratio < 1.2 || ratio > 2.4) {
     throw new Error(
-      `${label} has the wrong shape (${width} × ${height}px). Visiting cards must be landscape, ideally 1.75:1 — for example 1050 × 600px or 2100 × 1200px.`
+      `${label} has the wrong shape (${width} × ${height}px). Please upload a landscape visiting-card image, ideally 1.75:1 — for example 1050 × 600px or 2100 × 1200px.`
     );
   }
-  return { width, height, ratio };
+  return {
+    width,
+    height,
+    ratio,
+    warning:
+      ratio < 1.55 || ratio > 1.95 || width < 1050
+        ? 'Accepted. For the sharpest result, 2100 × 1200px is recommended; this image will be centre-fitted to the card.'
+        : '',
+  };
 }
 
 function validateOriginal(file) {
-  if (!ORIGINAL_TYPES.includes(file.type)) {
+  if (!ORIGINAL_TYPES.includes(normalizedMimeType(file))) {
     throw new Error('Original file must be PDF, JPG, PNG, or WebP.');
   }
   if (file.size > MAX_ORIGINAL_BYTES) {
@@ -175,7 +197,8 @@ function UploadField({
         </span>
         {fileState?.meta && (
           <span className="mt-1 text-[0.68rem] font-medium text-emerald-700">
-            {fileState.meta.width} × {fileState.meta.height}px · {formatBytes(fileState.file.size)} · shape approved
+            {fileState.meta.width} × {fileState.meta.height}px · {formatBytes(fileState.file.size)} · ready
+            {fileState.meta.warning ? ` · ${fileState.meta.warning}` : ' · shape approved'}
           </span>
         )}
         {fileState && !fileState.meta && (
@@ -224,7 +247,9 @@ export function AdminVisitingCardsTab({
   const [companyFilter, setCompanyFilter] = useState('all');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [formStatus, setFormStatus] = useState(null);
   const formRef = useRef(null);
+  const statusRef = useRef(null);
 
   const companyName =
     siteContent.companies.find((company) => company.slug === form.company_slug)?.name ||
@@ -289,13 +314,17 @@ export function AdminVisitingCardsTab({
           [kind]: {
             file,
             meta,
-            previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : '',
+            previewUrl: normalizedMimeType(file).startsWith('image/') ? URL.createObjectURL(file) : '',
           },
         };
       });
-      onNotify('success', `${kind === 'original' ? 'Original file' : `${kind[0].toUpperCase()}${kind.slice(1)} side`} checked and ready.`);
+      const message = `${kind === 'original' ? 'Original file' : `${kind[0].toUpperCase()}${kind.slice(1)} side`} checked and ready. Now click “Upload & publish visiting card”.`;
+      setFormStatus({ type: 'success', message });
+      onNotify('success', message);
     } catch (error) {
+      setFormStatus({ type: 'error', message: error.message });
       onNotify('error', error.message);
+      requestAnimationFrame(() => statusRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
     }
   };
 
@@ -311,6 +340,7 @@ export function AdminVisitingCardsTab({
 
   const startEdit = (card) => {
     resetForm();
+    setFormStatus(null);
     setEditing(card);
     setForm({
       company_slug: card.company_slug || 'eagle-vision-tech',
@@ -331,34 +361,59 @@ export function AdminVisitingCardsTab({
     const file = fileState.file;
     const path = `visiting-cards/${form.company_slug}/${folder}/${kind}.${extensionFor(file)}`;
     const { error } = await supabase.storage.from('site-media').upload(path, file, {
-      contentType: file.type,
+      contentType: normalizedMimeType(file),
       cacheControl: '31536000',
       upsert: false,
     });
-    if (error) throw error;
+    if (error) {
+      throw new Error(
+        `${kind === 'original' ? 'Original file' : `${kind[0].toUpperCase()}${kind.slice(1)} image`} upload was rejected by Supabase Storage: ${error.message}`
+      );
+    }
     const { data } = supabase.storage.from('site-media').getPublicUrl(path);
     return { path, url: data?.publicUrl || '' };
   };
 
+  const failSubmit = (message) => {
+    setFormStatus({ type: 'error', message });
+    onNotify('error', message);
+    requestAnimationFrame(() => statusRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!form.manager_name.trim()) return onNotify('error', 'Enter the manager name.');
-    if (!form.designation.trim()) return onNotify('error', 'Enter the designation.');
+    if (!form.manager_name.trim()) return failSubmit('Enter the manager name before uploading.');
+    if (!form.designation.trim()) return failSubmit('Enter the designation before uploading.');
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      return onNotify('error', 'Enter a valid email address or leave the email field empty.');
+      return failSubmit('Enter a valid email address or leave the email field empty.');
     }
     if (!editing && !files.front) {
-      return onNotify('error', 'Upload the front side image. It is required for the 3D visiting card.');
+      return failSubmit(
+        'Front side image is missing. Click the “Front side image” upload box, select a JPG/PNG/WebP card image, wait for “Ready”, then click Upload & publish again.'
+      );
     }
 
     setSaving(true);
+    setFormStatus({ type: 'info', message: 'Checking your admin login…' });
     const uploadedPaths = [];
     try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData?.session) {
+        throw new Error('Your admin login session has expired. Please logout, login again, and retry the upload.');
+      }
+      const { data: role, error: roleError } = await supabase.rpc('get_my_admin_role');
+      if (roleError || !['super_admin', 'admin', 'content_manager'].includes(role)) {
+        throw new Error('This login does not have content-admin permission to upload visiting cards. Please login with the Super Admin account.');
+      }
+
       const folder = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      setFormStatus({ type: 'info', message: 'Uploading front side image to Supabase Storage…' });
       const frontUpload = await uploadOne('front', files.front, folder);
       if (frontUpload) uploadedPaths.push(frontUpload.path);
+      if (files.back) setFormStatus({ type: 'info', message: 'Uploading back side image…' });
       const backUpload = await uploadOne('back', files.back, folder);
       if (backUpload) uploadedPaths.push(backUpload.path);
+      if (files.original) setFormStatus({ type: 'info', message: 'Uploading original downloadable file…' });
       const originalUpload = await uploadOne('original', files.original, folder);
       if (originalUpload) uploadedPaths.push(originalUpload.path);
 
@@ -379,13 +434,15 @@ export function AdminVisitingCardsTab({
         original_file_path: originalUpload?.path || editing?.original_file_path || '',
         original_file_url: originalUpload?.url || editing?.original_file_url || '',
         original_file_name: files.original?.file?.name || editing?.original_file_name || '',
-        original_file_type: files.original?.file?.type || editing?.original_file_type || '',
+        original_file_type: files.original ? normalizedMimeType(files.original.file) : editing?.original_file_type || '',
         original_file_size_bytes: files.original?.file?.size || editing?.original_file_size_bytes || 0,
       };
 
+      setFormStatus({ type: 'info', message: form.is_published ? 'Saving and publishing the visiting card…' : 'Saving the hidden visiting-card draft…' });
       const saved = await onSaveCard(editing?.id || null, payload);
       if (!saved) {
         if (uploadedPaths.length) await supabase.storage.from('site-media').remove(uploadedPaths);
+        failSubmit('The files reached Storage, but Supabase could not save/publish the card record. The uploaded files were removed so you can safely retry. Please check the red error message and try again.');
         return;
       }
 
@@ -397,10 +454,17 @@ export function AdminVisitingCardsTab({
         ].filter(Boolean);
         if (replacedPaths.length) await supabase.storage.from('site-media').remove(replacedPaths);
       }
+      const wasPublished = form.is_published;
       resetForm();
+      setFormStatus({
+        type: 'success',
+        message: wasPublished
+          ? 'Visiting card uploaded and published successfully. It is now visible on the home page and the selected company page.'
+          : 'Visiting card saved as a hidden draft. Publish it from the uploaded cards list when ready.',
+      });
     } catch (error) {
       if (uploadedPaths.length) await supabase.storage.from('site-media').remove(uploadedPaths);
-      onNotify('error', `Visiting card upload failed: ${error.message}`);
+      failSubmit(`Visiting card upload failed: ${error.message}`);
     } finally {
       setSaving(false);
     }
@@ -464,7 +528,7 @@ export function AdminVisitingCardsTab({
               <div className="rounded-2xl bg-navy-950/55 p-3.5">
                 <dt className="font-bold text-white">Front & back images</dt>
                 <dd className="mt-1 leading-relaxed text-slate-300">
-                  JPG, PNG, or WebP · landscape · maximum 5 MB each
+                  JPG, PNG, or WebP · landscape · maximum 10 MB each (under 5 MB recommended)
                 </dd>
               </div>
               <div className="rounded-2xl bg-navy-950/55 p-3.5">
@@ -495,7 +559,7 @@ export function AdminVisitingCardsTab({
       </section>
 
       <div ref={formRef} className="grid scroll-mt-24 gap-6 xl:grid-cols-[1.08fr_0.92fr]">
-        <form onSubmit={handleSubmit} className="rounded-3xl border border-line-subtle bg-white p-6 shadow-sm">
+        <form onSubmit={handleSubmit} noValidate className="rounded-3xl border border-line-subtle bg-white p-6 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="font-display text-lg font-bold text-navy-900">
@@ -606,8 +670,8 @@ export function AdminVisitingCardsTab({
             <UploadField
               title="Front side image"
               required={!editing}
-              description="JPG/PNG/WebP · 2100 × 1200px · max 5 MB"
-              accept="image/jpeg,image/png,image/webp"
+              description="JPG/PNG/WebP · 2100 × 1200px · max 10 MB"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
               fileState={files.front}
               existingUrl={editing?.front_image_url}
               existingName={editing ? 'Current front side' : ''}
@@ -616,8 +680,8 @@ export function AdminVisitingCardsTab({
             />
             <UploadField
               title="Back side image"
-              description="Recommended · JPG/PNG/WebP · max 5 MB"
-              accept="image/jpeg,image/png,image/webp"
+              description="Recommended · JPG/PNG/WebP · max 10 MB"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
               fileState={files.back}
               existingUrl={editing?.back_image_url}
               existingName={editing?.back_image_url ? 'Current back side' : ''}
@@ -628,7 +692,7 @@ export function AdminVisitingCardsTab({
               <UploadField
                 title="Original downloadable file (optional)"
                 description="Print-ready PDF or original JPG/PNG/WebP · max 15 MB"
-                accept="application/pdf,image/jpeg,image/png,image/webp"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
                 fileState={files.original}
                 existingUrl={editing?.original_file_url}
                 existingName={editing?.original_file_name}
@@ -652,6 +716,27 @@ export function AdminVisitingCardsTab({
               className="h-5 w-5 accent-[#d0ac51]"
             />
           </label>
+
+          {formStatus && (
+            <div
+              ref={statusRef}
+              role={formStatus.type === 'error' ? 'alert' : 'status'}
+              className={`mt-6 flex items-start gap-2.5 rounded-2xl border px-4 py-3.5 text-sm font-semibold leading-relaxed ${
+                formStatus.type === 'error'
+                  ? 'border-red-200 bg-red-50 text-red-800'
+                  : formStatus.type === 'success'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : 'border-gold-500/40 bg-gold-500/10 text-navy-900'
+              }`}
+            >
+              {formStatus.type === 'error' ? (
+                <Info className="mt-0.5 h-5 w-5 shrink-0" />
+              ) : (
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
+              )}
+              <span>{formStatus.message}</span>
+            </div>
+          )}
 
           <button
             type="submit"

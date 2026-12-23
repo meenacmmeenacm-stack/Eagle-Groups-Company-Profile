@@ -360,13 +360,24 @@ export function AdminPage() {
 
   // Generic helper to run mutation, refresh data, toast & log
   const runMutation = async (fn, successMsg, action, entityType, entityId = '', details = '') => {
-    const { error } = await fn();
-    if (error) {
+    let result;
+    try {
+      result = await fn();
+    } catch (error) {
       showToast('error', error.message || 'Operation failed.');
       return false;
     }
+    if (result?.error) {
+      showToast('error', result.error.message || 'Operation failed.');
+      return false;
+    }
     await logActivity(action, entityType, entityId, details);
-    await Promise.all([loadAdminData(adminRole), refreshSiteData()]);
+    try {
+      await Promise.all([loadAdminData(adminRole), refreshSiteData()]);
+    } catch {
+      // The database change succeeded; a refresh failure should not turn it
+      // into a failed upload or cause uploaded files to be deleted.
+    }
     showToast('success', successMsg);
     return true;
   };
@@ -648,7 +659,7 @@ export function AdminPage() {
           {toast && (
             <div
               role="status"
-              className={`mb-6 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium shadow-sm ${
+              className={`fixed bottom-5 right-5 z-[100] flex max-w-md items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl ${
                 toast.type === 'error'
                   ? 'border-red-200 bg-red-50 text-red-800'
                   : 'border-emerald-200 bg-emerald-50 text-emerald-800'
