@@ -186,7 +186,7 @@ export function AdminMediaTab({
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search media..."
+                placeholder="Search image gallery..."
                 className="rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm"
               />
             </div>
@@ -213,11 +213,11 @@ export function AdminMediaTab({
       {/* Media Grid */}
       <section className="rounded-2xl border border-line-subtle bg-white p-6 shadow-sm">
         <h2 className="font-display text-base font-bold text-navy-900">
-          Media Library ({filtered.length})
+          Image Gallery ({filtered.length})
         </h2>
         {filtered.length === 0 ? (
           <p className="mt-4 rounded-xl bg-surface-muted p-10 text-center text-sm text-ink-secondary">
-            No media files found in this folder.
+            No images or media files found in this folder.
           </p>
         ) : (
           <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">

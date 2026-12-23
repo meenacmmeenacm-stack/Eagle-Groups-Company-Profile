@@ -178,7 +178,7 @@ export function Footer() {
               className="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-gold-400"
             >
               <Lock className="h-3 w-3" aria-hidden="true" />
-              Admin
+              Admin Login
             </Link>
           </div>
         </div>

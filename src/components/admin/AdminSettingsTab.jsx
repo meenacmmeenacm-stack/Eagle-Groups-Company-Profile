@@ -65,7 +65,7 @@ export function AdminSettingsTab({ settings, onSaveSettings }) {
         className="space-y-5 rounded-2xl border border-line-subtle bg-white p-6 shadow-sm lg:col-span-8"
       >
         <div>
-          <h2 className="font-display text-lg font-bold text-navy-900">Website Settings</h2>
+          <h2 className="font-display text-lg font-bold text-navy-900">Settings</h2>
           <p className="mt-1 text-xs text-ink-secondary">
             Updates branding, contact details, social links, footer, and copyright across the website.
           </p>

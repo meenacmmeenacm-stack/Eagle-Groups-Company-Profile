@@ -3,15 +3,18 @@ import { Link } from 'react-router-dom';
 import {
   Activity,
   AlertCircle,
+  BarChart3,
   Bell,
   Briefcase,
   Building2,
   CheckCircle2,
+  ContactRound,
   ExternalLink,
   FileDown,
+  FileText,
   Globe,
   Home,
-  Image as ImageIcon,
+  Images,
   Inbox,
   Info,
   LayoutDashboard,
@@ -35,6 +38,8 @@ import { AdminHomePageTab } from '../components/admin/AdminHomePageTab';
 import { AdminAboutTab } from '../components/admin/AdminAboutTab';
 import { AdminItemsTab } from '../components/admin/AdminItemsTab';
 import { AdminEnquiriesTab } from '../components/admin/AdminEnquiriesTab';
+import { AdminCustomersTab } from '../components/admin/AdminCustomersTab';
+import { AdminReportsTab } from '../components/admin/AdminReportsTab';
 import { AdminFeedbackTab } from '../components/admin/AdminFeedbackTab';
 import { AdminBrochuresTab } from '../components/admin/AdminBrochuresTab';
 import { AdminMediaTab } from '../components/admin/AdminMediaTab';
@@ -54,20 +59,76 @@ const ROLE_LABELS = {
 };
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['super_admin', 'admin', 'content_manager', 'enquiry_manager'] },
-  { id: 'companies', label: 'Company Management', icon: Building2, roles: ['super_admin', 'admin', 'content_manager'] },
-  { id: 'home-page', label: 'Home Page Management', icon: Home, roles: ['super_admin', 'admin', 'content_manager'] },
-  { id: 'about', label: 'About Us Management', icon: Info, roles: ['super_admin', 'admin', 'content_manager'] },
-  { id: 'services', label: 'Services Management', icon: Briefcase, roles: ['super_admin', 'admin', 'content_manager'] },
-  { id: 'enquiries', label: 'Enquiry Management', icon: Inbox, roles: ['super_admin', 'admin', 'enquiry_manager'] },
-  { id: 'feedback', label: 'Feedback Management', icon: MessageSquareHeart, roles: ['super_admin', 'admin', 'enquiry_manager'] },
-  { id: 'brochures', label: 'Brochure Management', icon: FileDown, roles: ['super_admin', 'admin', 'content_manager'] },
-  { id: 'media', label: 'Image & Media', icon: ImageIcon, roles: ['super_admin', 'admin', 'content_manager'] },
-  { id: 'banners', label: 'Banner Management', icon: LayoutTemplate, roles: ['super_admin', 'admin', 'content_manager'] },
-  { id: 'seo', label: 'SEO Management', icon: Globe, roles: ['super_admin', 'admin', 'content_manager'] },
-  { id: 'users', label: 'User Management', icon: Users, roles: ['super_admin'] },
-  { id: 'settings', label: 'Website Settings', icon: Settings, roles: ['super_admin', 'admin'] },
-  { id: 'activity-logs', label: 'Activity Logs', icon: Activity, roles: ['super_admin', 'admin'] },
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    description: 'Overview of website activity, enquiries, feedback, and quick actions.',
+    icon: LayoutDashboard,
+    roles: ['super_admin', 'admin', 'content_manager', 'enquiry_manager'],
+  },
+  {
+    id: 'company-profile',
+    label: 'Company Profile',
+    description: 'Manage Eagle Group companies, profiles, mission, vision, and company details.',
+    icon: Building2,
+    roles: ['super_admin', 'admin', 'content_manager'],
+  },
+  {
+    id: 'services',
+    label: 'Services',
+    description: 'Add, edit, publish, hide, reorder, and remove company services.',
+    icon: Briefcase,
+    roles: ['super_admin', 'admin', 'content_manager'],
+  },
+  {
+    id: 'image-gallery',
+    label: 'Image Gallery',
+    description: 'Upload and organise website images, videos, PDFs, and hero media.',
+    icon: Images,
+    roles: ['super_admin', 'admin', 'content_manager'],
+  },
+  {
+    id: 'enquiries',
+    label: 'Enquiries',
+    description: 'Review customer enquiries, update follow-up status, add notes, and export leads.',
+    icon: Inbox,
+    roles: ['super_admin', 'admin', 'enquiry_manager'],
+  },
+  {
+    id: 'customers',
+    label: 'Customers',
+    description: 'View customer contacts, repeat interactions, feedback, and follow-up actions.',
+    icon: ContactRound,
+    roles: ['super_admin', 'admin', 'enquiry_manager'],
+  },
+  {
+    id: 'users',
+    label: 'User Management',
+    description: 'Authorize administrators and control role-based access to this panel.',
+    icon: Users,
+    roles: ['super_admin'],
+  },
+  {
+    id: 'website-content',
+    label: 'Website Content',
+    description: 'Manage the home page, banners, brochures, and SEO content.',
+    icon: FileText,
+    roles: ['super_admin', 'admin', 'content_manager'],
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    description: 'Analyse visitors, enquiries, customers, feedback, content, and activity.',
+    icon: BarChart3,
+    roles: ['super_admin', 'admin', 'enquiry_manager'],
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    description: 'Update contact details, social links, logo, and website preferences.',
+    icon: Settings,
+    roles: ['super_admin', 'admin'],
+  },
 ];
 
 export function AdminPage() {
@@ -80,6 +141,10 @@ export function AdminPage() {
   const [authError, setAuthError] = useState('');
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [companyProfileTab, setCompanyProfileTab] = useState('companies');
+  const [websiteContentTab, setWebsiteContentTab] = useState('home-page');
+  const [customersTab, setCustomersTab] = useState('directory');
+  const [reportsTab, setReportsTab] = useState('overview');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dataLoading, setDataLoading] = useState(false);
@@ -293,9 +358,59 @@ export function AdminPage() {
   const totalAlerts = newEnqCount + pendingFbCount;
 
   const selectTab = (id) => {
-    setActiveTab(id);
+    // Keep dashboard shortcuts and older internal links working after
+    // grouping the panel into the requested professional menu.
+    const aliases = {
+      companies: ['company-profile', () => setCompanyProfileTab('companies')],
+      about: ['company-profile', () => setCompanyProfileTab('about')],
+      media: ['image-gallery', null],
+      feedback: ['customers', () => setCustomersTab('feedback')],
+      brochures: ['website-content', () => setWebsiteContentTab('brochures')],
+      banners: ['website-content', () => setWebsiteContentTab('banners')],
+      seo: ['website-content', () => setWebsiteContentTab('seo')],
+      'home-page': ['website-content', () => setWebsiteContentTab('home-page')],
+      'activity-logs': ['reports', () => setReportsTab('activity-logs')],
+    };
+    const [nextTab, prepare] = aliases[id] || [id, null];
+    prepare?.();
+    setActiveTab(nextTab);
     setMobileMenuOpen(false);
   };
+
+  const renderSubTabs = (items, value, onChange, label) => (
+    <div
+      className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-line-subtle bg-white p-2 shadow-sm"
+      role="tablist"
+      aria-label={label}
+    >
+      {items.map((item) => {
+        const Icon = item.icon;
+        const active = value === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(item.id)}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
+              active
+                ? 'bg-navy-900 text-gold-400'
+                : 'text-ink-secondary hover:bg-surface-muted hover:text-navy-900'
+            }`}
+          >
+            {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
+            {item.label}
+            {item.badge > 0 && (
+              <span className="rounded-full bg-gold-500 px-1.5 py-0.5 text-[0.65rem] font-bold text-navy-950">
+                {item.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
 
   const renderSidebar = (collapsed = false) => (
     <div className="flex h-full flex-col">
@@ -324,11 +439,16 @@ export function AdminPage() {
       </div>
 
       <nav aria-label="Admin navigation" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        {!collapsed && (
+          <p className="px-3 pb-2 text-[0.65rem] font-bold uppercase tracking-[0.2em] text-slate-500">
+            Admin Panel
+          </p>
+        )}
         {visibleNav.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           const badge =
-            item.id === 'enquiries' ? newEnqCount : item.id === 'feedback' ? pendingFbCount : 0;
+            item.id === 'enquiries' ? newEnqCount : item.id === 'customers' ? pendingFbCount : 0;
           return (
             <button
               key={item.id}
@@ -417,9 +537,14 @@ export function AdminPage() {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <h1 className="truncate font-display text-lg font-bold text-navy-900 sm:text-xl">
-              {currentMeta.label}
-            </h1>
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-lg font-bold text-navy-900 sm:text-xl">
+                {currentMeta.label}
+              </h1>
+              <p className="hidden max-w-xl truncate text-xs text-ink-secondary md:block">
+                {currentMeta.description}
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -488,7 +613,18 @@ export function AdminPage() {
             />
           )}
 
-          {activeTab === 'companies' && (
+          {activeTab === 'company-profile' &&
+            renderSubTabs(
+              [
+                { id: 'companies', label: 'Group Companies', icon: Building2 },
+                { id: 'about', label: 'About Eagle Group', icon: Info },
+              ],
+              companyProfileTab,
+              setCompanyProfileTab,
+              'Company profile sections'
+            )}
+
+          {activeTab === 'company-profile' && companyProfileTab === 'companies' && (
             <AdminCompaniesTab
               companies={companies}
               onSaveCompany={(fields) =>
@@ -504,7 +640,20 @@ export function AdminPage() {
             />
           )}
 
-          {activeTab === 'home-page' && (
+          {activeTab === 'website-content' &&
+            renderSubTabs(
+              [
+                { id: 'home-page', label: 'Home Page', icon: Home },
+                { id: 'banners', label: 'Banners', icon: LayoutTemplate },
+                { id: 'brochures', label: 'Brochures', icon: FileDown },
+                { id: 'seo', label: 'SEO', icon: Globe },
+              ],
+              websiteContentTab,
+              setWebsiteContentTab,
+              'Website content sections'
+            )}
+
+          {activeTab === 'website-content' && websiteContentTab === 'home-page' && (
             <AdminHomePageTab
               homeContent={homeContent}
               onSaveHomeContent={(fields) =>
@@ -520,7 +669,7 @@ export function AdminPage() {
             />
           )}
 
-          {activeTab === 'about' && (
+          {activeTab === 'company-profile' && companyProfileTab === 'about' && (
             <AdminAboutTab
               aboutContent={aboutContent}
               onSaveAbout={(fields) =>
@@ -621,7 +770,31 @@ export function AdminPage() {
             />
           )}
 
-          {activeTab === 'feedback' && (
+          {activeTab === 'customers' &&
+            renderSubTabs(
+              [
+                { id: 'directory', label: 'Customer Directory', icon: ContactRound },
+                {
+                  id: 'feedback',
+                  label: 'Customer Feedback',
+                  icon: MessageSquareHeart,
+                  badge: pendingFbCount,
+                },
+              ],
+              customersTab,
+              setCustomersTab,
+              'Customer sections'
+            )}
+
+          {activeTab === 'customers' && customersTab === 'directory' && (
+            <AdminCustomersTab
+              enquiries={enquiries}
+              feedback={feedback}
+              onViewEnquiries={() => selectTab('enquiries')}
+            />
+          )}
+
+          {activeTab === 'customers' && customersTab === 'feedback' && (
             <AdminFeedbackTab
               feedback={feedback}
               onUpdateFeedback={(id, patch) =>
@@ -646,7 +819,7 @@ export function AdminPage() {
             />
           )}
 
-          {activeTab === 'brochures' && (
+          {activeTab === 'website-content' && websiteContentTab === 'brochures' && (
             <AdminBrochuresTab
               brochures={brochures}
               onSaveBrochure={(payload) =>
@@ -684,7 +857,7 @@ export function AdminPage() {
             />
           )}
 
-          {activeTab === 'media' && (
+          {activeTab === 'image-gallery' && (
             <AdminMediaTab
               mediaItems={mediaItems}
               homeContent={homeContent}
@@ -717,7 +890,7 @@ export function AdminPage() {
             />
           )}
 
-          {activeTab === 'banners' && (
+          {activeTab === 'website-content' && websiteContentTab === 'banners' && (
             <AdminBannersTab
               banners={banners}
               onSaveBanner={({ id, ...fields }) =>
@@ -745,7 +918,7 @@ export function AdminPage() {
             />
           )}
 
-          {activeTab === 'seo' && (
+          {activeTab === 'website-content' && websiteContentTab === 'seo' && (
             <AdminSeoTab
               seoRows={seoRows}
               onSaveSeo={(fields) =>
@@ -820,7 +993,34 @@ export function AdminPage() {
             />
           )}
 
-          {activeTab === 'activity-logs' && <AdminActivityLogsTab logs={activityLogs} />}
+          {activeTab === 'reports' &&
+            renderSubTabs(
+              [
+                { id: 'overview', label: 'Reports Overview', icon: BarChart3 },
+                ...(['super_admin', 'admin'].includes(adminRole)
+                  ? [{ id: 'activity-logs', label: 'Activity Logs', icon: Activity }]
+                  : []),
+              ],
+              reportsTab,
+              setReportsTab,
+              'Report sections'
+            )}
+
+          {activeTab === 'reports' && reportsTab === 'overview' && (
+            <AdminReportsTab
+              pageViews={pageViews}
+              enquiries={enquiries}
+              feedback={feedback}
+              services={services}
+              companies={companies}
+              mediaItems={mediaItems}
+              brochures={brochures}
+            />
+          )}
+
+          {activeTab === 'reports' && reportsTab === 'activity-logs' && (
+            <AdminActivityLogsTab logs={activityLogs} />
+          )}
         </main>
       </div>
     </div>
