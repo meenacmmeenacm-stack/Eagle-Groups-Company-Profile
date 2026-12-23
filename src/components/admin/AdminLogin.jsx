@@ -43,12 +43,35 @@ export function AdminLogin({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
     if (recoveryMode) setMode('recovery');
   }, [recoveryMode]);
 
   const displayError = error || (mode === 'login' ? externalError : '');
+
+  const validateEmail = (value) => {
+    const normalized = value.trim().toLowerCase();
+    if (!normalized) return 'Please enter your administrator email.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+      return 'Please enter a valid email address.';
+    }
+    return '';
+  };
+
+  const focusField = (id) => {
+    window.requestAnimationFrame(() => document.getElementById(id)?.focus());
+  };
+
+  const clearFieldError = (field) => {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  };
 
   const handleLogin = async (event) => {
     event.preventDefault();
@@ -60,15 +83,21 @@ export function AdminLogin({
       return;
     }
 
-    const trimmed = email.trim();
-    if (!trimmed) {
-      setError('Please enter your administrator email.');
+    const trimmed = email.trim().toLowerCase();
+    const nextFieldErrors = {};
+    const emailError = validateEmail(trimmed);
+    if (emailError) nextFieldErrors.email = emailError;
+    if (!password) {
+      nextFieldErrors.password = 'Please enter your password.';
+    } else if (password.length < 6) {
+      nextFieldErrors.password = 'Password must be at least 6 characters.';
+    }
+    setFieldErrors(nextFieldErrors);
+    if (nextFieldErrors.email || nextFieldErrors.password) {
+      focusField(nextFieldErrors.email ? 'admin-email' : 'admin-password');
       return;
     }
-    if (password.length < 6) {
-      setError('Please enter a valid password (at least 6 characters).');
-      return;
-    }
+    setEmail(trimmed);
 
     setSubmitting(true);
     try {
@@ -93,7 +122,13 @@ export function AdminLogin({
 
       if (data?.session) {
         setSuccess('Sign in successful. Loading dashboard…');
-        await onLoginSuccess(data.session);
+        const accepted = await onLoginSuccess(data.session);
+        if (accepted === false) {
+          setSuccess('');
+          setError('Access denied: this account is inactive or lacks an approved admin role.');
+        }
+      } else {
+        setError('Sign in did not return a session. Please try again.');
       }
     } catch {
       setError('Unable to sign in right now. Please try again.');
@@ -111,14 +146,18 @@ export function AdminLogin({
       setError('Supabase environment variables are not configured yet.');
       return;
     }
-    if (!email.trim()) {
-      setError('Please enter your email address.');
+    const normalizedEmail = email.trim().toLowerCase();
+    const emailError = validateEmail(normalizedEmail);
+    setFieldErrors(emailError ? { email: emailError } : {});
+    if (emailError) {
+      focusField('reset-email');
       return;
     }
+    setEmail(normalizedEmail);
 
     setSubmitting(true);
     try {
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
         redirectTo: `${window.location.origin}/admin`,
       });
       if (resetError) {
@@ -140,12 +179,18 @@ export function AdminLogin({
     setError('');
     setSuccess('');
 
+    const nextFieldErrors = {};
     if (password.length < 8) {
-      setError('New password must be at least 8 characters long.');
-      return;
+      nextFieldErrors.password = 'New password must be at least 8 characters long.';
     }
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.');
+    if (!confirmPassword) {
+      nextFieldErrors.confirmPassword = 'Please confirm your new password.';
+    } else if (password !== confirmPassword) {
+      nextFieldErrors.confirmPassword = 'Passwords do not match.';
+    }
+    setFieldErrors(nextFieldErrors);
+    if (nextFieldErrors.password || nextFieldErrors.confirmPassword) {
+      focusField(nextFieldErrors.password ? 'new-password' : 'confirm-password');
       return;
     }
 
@@ -237,7 +282,7 @@ export function AdminLogin({
           )}
 
           {mode === 'login' && (
-            <form onSubmit={handleLogin} className="mt-6 space-y-4">
+            <form onSubmit={handleLogin} noValidate className="mt-6 space-y-4">
               <div>
                 <label htmlFor="admin-email" className="block text-sm font-semibold text-navy-900">
                   Email / Username
@@ -248,11 +293,22 @@ export function AdminLogin({
                   autoComplete="username"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="lingam@eaglegroupsindia.com"
-                  disabled={!isSupabaseConfigured || submitting}
-                  className={inputClass}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearFieldError('email');
+                    setError('');
+                  }}
+                  placeholder="Enter admin email"
+                  disabled={submitting}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'admin-email-error' : undefined}
+                  className={`${inputClass} ${fieldErrors.email ? 'border-red-500 focus:border-red-500 focus:ring-red-500/25' : ''}`}
                 />
+                {fieldErrors.email && (
+                  <p id="admin-email-error" className="mt-1.5 text-xs font-medium text-red-700">
+                    {fieldErrors.email}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -266,14 +322,21 @@ export function AdminLogin({
                     autoComplete="current-password"
                     required
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    disabled={!isSupabaseConfigured || submitting}
-                    className={`${inputClass} pr-11`}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearFieldError('password');
+                      setError('');
+                    }}
+                    placeholder="Enter password"
+                    disabled={submitting}
+                    aria-invalid={Boolean(fieldErrors.password)}
+                    aria-describedby={fieldErrors.password ? 'admin-password-error' : undefined}
+                    className={`${inputClass} pr-11 ${fieldErrors.password ? 'border-red-500 focus:border-red-500 focus:ring-red-500/25' : ''}`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
+                    disabled={submitting}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     className="absolute right-3 top-1/2 mt-[3px] -translate-y-1/2 rounded p-1 text-slate-500 hover:text-navy-900"
                   >
@@ -284,6 +347,11 @@ export function AdminLogin({
                     )}
                   </button>
                 </div>
+                {fieldErrors.password && (
+                  <p id="admin-password-error" className="mt-1.5 text-xs font-medium text-red-700">
+                    {fieldErrors.password}
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-between text-xs">
@@ -302,6 +370,7 @@ export function AdminLogin({
                     setMode('forgot');
                     setError('');
                     setSuccess('');
+                    setFieldErrors({});
                   }}
                   className="font-semibold text-gold-700 hover:underline"
                 >
@@ -311,7 +380,7 @@ export function AdminLogin({
 
               <button
                 type="submit"
-                disabled={!isSupabaseConfigured || submitting}
+                disabled={submitting}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-navy-900 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-gold-500 hover:text-navy-950 disabled:cursor-not-allowed disabled:opacity-55"
               >
                 <LogIn className="h-4 w-4" aria-hidden="true" />
@@ -321,7 +390,7 @@ export function AdminLogin({
           )}
 
           {mode === 'forgot' && (
-            <form onSubmit={handleForgot} className="mt-6 space-y-4">
+            <form onSubmit={handleForgot} noValidate className="mt-6 space-y-4">
               <div>
                 <label htmlFor="reset-email" className="block text-sm font-semibold text-navy-900">
                   Admin email address
@@ -332,16 +401,27 @@ export function AdminLogin({
                   autoComplete="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="lingam@eaglegroupsindia.com"
-                  disabled={!isSupabaseConfigured || submitting}
-                  className={inputClass}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearFieldError('email');
+                    setError('');
+                  }}
+                  placeholder="Enter admin email"
+                  disabled={submitting}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'reset-email-error' : undefined}
+                  className={`${inputClass} ${fieldErrors.email ? 'border-red-500 focus:border-red-500 focus:ring-red-500/25' : ''}`}
                 />
+                {fieldErrors.email && (
+                  <p id="reset-email-error" className="mt-1.5 text-xs font-medium text-red-700">
+                    {fieldErrors.email}
+                  </p>
+                )}
               </div>
 
               <button
                 type="submit"
-                disabled={!isSupabaseConfigured || submitting}
+                disabled={submitting}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-navy-900 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-gold-500 hover:text-navy-950 disabled:opacity-55"
               >
                 <Mail className="h-4 w-4" aria-hidden="true" />
@@ -363,7 +443,7 @@ export function AdminLogin({
           )}
 
           {mode === 'recovery' && (
-            <form onSubmit={handleUpdatePassword} className="mt-6 space-y-4">
+            <form onSubmit={handleUpdatePassword} noValidate className="mt-6 space-y-4">
               <div>
                 <label htmlFor="new-password" className="block text-sm font-semibold text-navy-900">
                   New password
@@ -374,11 +454,22 @@ export function AdminLogin({
                   autoComplete="new-password"
                   required
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearFieldError('password');
+                    setError('');
+                  }}
                   placeholder="At least 8 characters"
                   disabled={submitting}
-                  className={inputClass}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? 'new-password-error' : undefined}
+                  className={`${inputClass} ${fieldErrors.password ? 'border-red-500 focus:border-red-500 focus:ring-red-500/25' : ''}`}
                 />
+                {fieldErrors.password && (
+                  <p id="new-password-error" className="mt-1.5 text-xs font-medium text-red-700">
+                    {fieldErrors.password}
+                  </p>
+                )}
               </div>
               <div>
                 <label htmlFor="confirm-password" className="block text-sm font-semibold text-navy-900">
@@ -390,11 +481,22 @@ export function AdminLogin({
                   autoComplete="new-password"
                   required
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    clearFieldError('confirmPassword');
+                    setError('');
+                  }}
                   placeholder="Repeat new password"
                   disabled={submitting}
-                  className={inputClass}
+                  aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                  aria-describedby={fieldErrors.confirmPassword ? 'confirm-password-error' : undefined}
+                  className={`${inputClass} ${fieldErrors.confirmPassword ? 'border-red-500 focus:border-red-500 focus:ring-red-500/25' : ''}`}
                 />
+                {fieldErrors.confirmPassword && (
+                  <p id="confirm-password-error" className="mt-1.5 text-xs font-medium text-red-700">
+                    {fieldErrors.confirmPassword}
+                  </p>
+                )}
               </div>
               <button
                 type="submit"

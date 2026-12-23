@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
   AlertCircle,
@@ -131,8 +131,28 @@ const NAV_ITEMS = [
   },
 ];
 
+const ADMIN_ROUTE_ALIASES = {
+  companies: 'company-profile',
+  about: 'company-profile',
+  media: 'image-gallery',
+  feedback: 'customers',
+  brochures: 'website-content',
+  banners: 'website-content',
+  seo: 'website-content',
+  'home-page': 'website-content',
+  'activity-logs': 'reports',
+};
+
+function getAdminRouteTab(pathname) {
+  const segment = pathname.replace(/^\/admin\/?/, '').split('/')[0];
+  if (!segment) return 'dashboard';
+  return ADMIN_ROUTE_ALIASES[segment] || segment;
+}
+
 export function AdminPage() {
   const { settings, homeContent, refreshSiteData } = useSiteData();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const [authChecking, setAuthChecking] = useState(isSupabaseConfigured);
   const [recoveryMode, setRecoveryMode] = useState(false);
@@ -140,7 +160,7 @@ export function AdminPage() {
   const [adminRole, setAdminRole] = useState(null);
   const [authError, setAuthError] = useState('');
 
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState(() => getAdminRouteTab(location.pathname));
   const [companyProfileTab, setCompanyProfileTab] = useState('companies');
   const [websiteContentTab, setWebsiteContentTab] = useState('home-page');
   const [customersTab, setCustomersTab] = useState('directory');
@@ -232,7 +252,7 @@ export function AdminPage() {
         setSession(null);
         setAdminRole(null);
         setAuthChecking(false);
-        return;
+        return false;
       }
       try {
         const { data: role, error } = await supabase.rpc('get_my_admin_role');
@@ -241,7 +261,7 @@ export function AdminPage() {
           setSession(null);
           setAdminRole(null);
           setAuthError('Access denied: this account is inactive or lacks an approved admin role.');
-          return;
+          return false;
         }
         setAuthError('');
         setSession(candidateSession);
@@ -250,11 +270,13 @@ export function AdminPage() {
           await logActivity('Admin Login', 'auth', candidateSession.user?.id, `Signed in as ${ROLE_LABELS[role]}`);
         }
         await loadAdminData(role);
+        return true;
       } catch {
         await supabase.auth.signOut();
         setSession(null);
         setAdminRole(null);
         setAuthError('Unable to verify administrator privileges.');
+        return false;
       } finally {
         setAuthChecking(false);
       }
@@ -297,6 +319,22 @@ export function AdminPage() {
     };
   }, [verifyAdminSession]);
 
+  useEffect(() => {
+    if (!session || !adminRole || recoveryMode) return;
+
+    const routeTab = getAdminRouteTab(location.pathname);
+    const routeItem = NAV_ITEMS.find((item) => item.id === routeTab);
+    const isAdminRoot = location.pathname === '/admin' || location.pathname === '/admin/';
+
+    if (isAdminRoot || !routeItem || !routeItem.roles.includes(adminRole)) {
+      navigate('/admin/dashboard', { replace: true });
+      setActiveTab('dashboard');
+      return;
+    }
+
+    setActiveTab(routeTab);
+  }, [adminRole, location.pathname, navigate, recoveryMode, session]);
+
   const handleLogout = async () => {
     if (supabase) {
       await logActivity('Admin Logout', 'auth', session?.user?.id, 'Signed out');
@@ -306,6 +344,7 @@ export function AdminPage() {
     setAdminRole(null);
     setActiveTab('dashboard');
     setMobileMenuOpen(false);
+    navigate('/admin', { replace: true });
   };
 
   // Generic helper to run mutation, refresh data, toast & log
@@ -339,12 +378,23 @@ export function AdminPage() {
         <AdminLogin
           externalError={authError}
           recoveryMode={recoveryMode}
-          onLoginSuccess={(s) => verifyAdminSession(s, true)}
+          onLoginSuccess={async (s) => {
+            const accepted = await verifyAdminSession(s, true);
+            if (accepted) {
+              setActiveTab('dashboard');
+              navigate('/admin/dashboard', { replace: true });
+            }
+            return accepted;
+          }}
           onPasswordUpdated={async () => {
             setRecoveryMode(false);
-            window.history.replaceState(null, '', '/admin');
+            window.history.replaceState(null, '', '/admin/dashboard');
             const { data } = await supabase.auth.getSession();
-            await verifyAdminSession(data.session, true);
+            const accepted = await verifyAdminSession(data.session, true);
+            if (accepted) {
+              setActiveTab('dashboard');
+              navigate('/admin/dashboard', { replace: true });
+            }
           }}
         />
       </>
@@ -375,6 +425,7 @@ export function AdminPage() {
     prepare?.();
     setActiveTab(nextTab);
     setMobileMenuOpen(false);
+    navigate(`/admin/${nextTab}`);
   };
 
   const renderSubTabs = (items, value, onChange, label) => (

@@ -43,7 +43,7 @@ function AppRoutes() {
                 element={<CompanyServicePage companySlug={company.slug} />}
               />
             ))}
-            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/admin/*" element={<AdminPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AnimatePresence>
