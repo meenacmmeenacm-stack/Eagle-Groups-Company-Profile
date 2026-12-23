@@ -11,6 +11,7 @@ import {
   Rotate3D,
   X,
 } from 'lucide-react';
+import { siteContent } from '../data/siteContent';
 import { supabase } from '../lib/supabase';
 import { buildMailtoHref, buildTelHref, buildWhatsAppHref } from '../lib/contactUtils';
 import { Reveal } from './Reveal';
@@ -224,7 +225,7 @@ function PreviewModal({ card, companyName, onClose }) {
   );
 }
 
-export function VisitingCardsGallery({ companySlug, companyName }) {
+export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Groups' }) {
   const [cards, setCards] = useState([]);
   const [flippedIds, setFlippedIds] = useState(() => new Set());
   const [previewCard, setPreviewCard] = useState(null);
@@ -232,13 +233,14 @@ export function VisitingCardsGallery({ companySlug, companyName }) {
   useEffect(() => {
     let cancelled = false;
     async function loadCards() {
-      const { data, error } = await supabase
+      let query = supabase
         .from('visiting_cards')
         .select('*')
-        .eq('company_slug', companySlug)
         .eq('is_published', true)
         .order('sort_order', { ascending: true })
         .order('created_at', { ascending: true });
+      if (companySlug) query = query.eq('company_slug', companySlug);
+      const { data, error } = await query;
       if (!cancelled && !error) setCards(data || []);
     }
     loadCards();
@@ -257,9 +259,15 @@ export function VisitingCardsGallery({ companySlug, companyName }) {
   }, []);
 
   const heading = useMemo(
-    () => (companySlug === 'eagle-vision-tech' ? 'Manager Visiting Cards' : 'Team Visiting Cards'),
+    () =>
+      !companySlug || companySlug === 'eagle-vision-tech'
+        ? 'Manager Visiting Cards'
+        : 'Team Visiting Cards',
     [companySlug]
   );
+  const previewCompanyName =
+    siteContent.companies.find((company) => company.slug === previewCard?.company_slug)?.name ||
+    companyName;
 
   if (cards.length === 0) return null;
 
@@ -292,12 +300,15 @@ export function VisitingCardsGallery({ companySlug, companyName }) {
             const downloadName = card.original_file_url
               ? safeFilename(card, 'original')
               : safeFilename(card, 'front');
+            const cardCompanyName =
+              siteContent.companies.find((company) => company.slug === card.company_slug)?.name ||
+              companyName;
             return (
               <Reveal key={card.id} delay={index * 0.08}>
                 <article className="mx-auto w-full max-w-[560px]">
                   <VisitingCard3D
                     card={card}
-                    companyName={companyName}
+                    companyName={cardCompanyName}
                     flipped={flipped}
                     onFlip={() => toggleFlip(card.id)}
                   />
@@ -308,6 +319,9 @@ export function VisitingCardsGallery({ companySlug, companyName }) {
                       {card.designation}
                       {card.department ? ` · ${card.department}` : ''}
                     </p>
+                    {!companySlug && (
+                      <p className="mt-1.5 text-xs font-medium text-slate-300">{cardCompanyName}</p>
+                    )}
                   </div>
 
                   <div className="mt-5 flex flex-wrap justify-center gap-2.5">
@@ -343,7 +357,7 @@ export function VisitingCardsGallery({ companySlug, companyName }) {
                     )}
                     {card.email && (
                       <a
-                        href={buildMailtoHref(card.email, `Enquiry for ${card.manager_name} — ${companyName}`)}
+                        href={buildMailtoHref(card.email, `Enquiry for ${card.manager_name} — ${cardCompanyName}`)}
                         aria-label={`Email ${card.manager_name}`}
                         className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/5 text-white hover:border-gold-400 hover:text-gold-300"
                       >
@@ -354,7 +368,7 @@ export function VisitingCardsGallery({ companySlug, companyName }) {
                       <a
                         href={buildWhatsAppHref(
                           card.whatsapp || card.phone,
-                          `Hello ${card.manager_name}, I would like to enquire about ${companyName}.`
+                          `Hello ${card.manager_name}, I would like to enquire about ${cardCompanyName}.`
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -372,7 +386,7 @@ export function VisitingCardsGallery({ companySlug, companyName }) {
         </div>
       </div>
 
-      <PreviewModal card={previewCard} companyName={companyName} onClose={() => setPreviewCard(null)} />
+      <PreviewModal card={previewCard} companyName={previewCompanyName} onClose={() => setPreviewCard(null)} />
     </section>
   );
 }

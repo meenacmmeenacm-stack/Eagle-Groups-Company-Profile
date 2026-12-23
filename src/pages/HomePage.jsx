@@ -5,6 +5,7 @@ import { Hero } from '../components/Hero';
 import { About } from '../components/About';
 import { CompaniesOverview } from '../components/CompaniesOverview';
 import { WhyChooseUs } from '../components/WhyChooseUs';
+import { VisitingCardsGallery } from '../components/VisitingCardsGallery';
 
 /**
  * Corporate homepage:
@@ -12,8 +13,9 @@ import { WhyChooseUs } from '../components/WhyChooseUs';
  * 2. Hero Banner
  * 3. About Eagle Group
  * 4. Our Three Companies
- * 5. Why Choose Eagle Group
- * 6. Footer (persistent in App.jsx)
+ * 5. Published 3D manager visiting cards
+ * 6. Why Choose Eagle Group
+ * 7. Footer (persistent in App.jsx)
  */
 export function HomePage() {
   return (
@@ -25,6 +27,7 @@ export function HomePage() {
       <Hero />
       <About />
       <CompaniesOverview />
+      <VisitingCardsGallery />
       <WhyChooseUs />
     </PageTransition>
   );

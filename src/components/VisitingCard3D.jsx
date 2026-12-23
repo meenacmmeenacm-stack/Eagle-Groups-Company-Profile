@@ -4,9 +4,16 @@ import { EagleLogoMark } from './EagleLogo';
 
 function GeneratedFace({ card, companyName, side }) {
   const isBack = side === 'back';
+  const displayCompanyName = companyName || 'Eagle Vision Tech';
+  const companyNameClass =
+    displayCompanyName.length > 28
+      ? 'text-[0.8rem] sm:text-base'
+      : displayCompanyName.length > 20
+        ? 'text-[0.92rem] sm:text-lg'
+        : 'text-base sm:text-xl';
   return (
     <div
-      className={`relative flex h-full w-full flex-col justify-between overflow-hidden p-5 text-white sm:p-7 ${
+      className={`relative flex h-full w-full flex-col justify-between overflow-hidden p-4 text-white sm:p-6 ${
         isBack
           ? 'bg-[radial-gradient(circle_at_85%_15%,rgba(208,172,81,0.35),transparent_34%),linear-gradient(135deg,#0a1424,#162946_58%,#101e35)]'
           : 'bg-[radial-gradient(circle_at_90%_0%,rgba(208,172,81,0.28),transparent_36%),linear-gradient(135deg,#101e35,#0a1424_62%,#162946)]'
@@ -16,12 +23,14 @@ function GeneratedFace({ card, companyName, side }) {
       <div className="pointer-events-none absolute -bottom-24 -left-16 h-56 w-56 rounded-full border border-white/10" />
       <div className="relative flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-          <EagleLogoMark className="h-10 w-10 shrink-0 sm:h-12 sm:w-12" />
-          <span className="truncate whitespace-nowrap font-display text-base font-bold tracking-tight text-white sm:text-xl">
-            {companyName || 'Eagle Vision Tech'}
+          <EagleLogoMark className="h-9 w-9 shrink-0 sm:h-11 sm:w-11" />
+          <span
+            className={`min-w-0 whitespace-nowrap font-display font-bold leading-tight tracking-tight text-white ${companyNameClass}`}
+          >
+            {displayCompanyName}
           </span>
         </div>
-        <span className="max-w-[38%] shrink-0 truncate rounded-full border border-gold-500/50 bg-gold-500/10 px-2.5 py-1 text-[0.58rem] font-bold uppercase tracking-[0.14em] text-gold-300">
+        <span className="max-w-[32%] shrink-0 truncate rounded-full border border-gold-500/50 bg-gold-500/10 px-2 py-1 text-[0.52rem] sm:px-2.5 sm:text-[0.58rem] font-bold uppercase tracking-[0.14em] text-gold-300">
           {isBack ? 'Connect' : card?.designation || 'Designation'}
         </span>
       </div>

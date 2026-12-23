@@ -502,7 +502,7 @@ export function AdminVisitingCardsTab({
                 {editing ? `Edit ${editing.manager_name}` : 'Add Manager Visiting Card'}
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                Published cards appear automatically on the selected company page. Hidden cards remain
+                Published cards appear automatically on the home page and the selected company page. Hidden cards remain
                 visible only in this Admin Panel.
               </p>
             </div>
@@ -747,7 +747,7 @@ export function AdminVisitingCardsTab({
             <p className="mt-3 font-semibold text-navy-900">No visiting cards found.</p>
             <p className="mx-auto mt-1 max-w-xl text-sm leading-relaxed text-ink-secondary">
               Upload the first Eagle Vision Tech manager card using the form above. After publishing,
-              it will appear in the 3D Manager Visiting Cards gallery on the Eagle Vision Tech page.
+              it will appear in the 3D Manager Visiting Cards gallery on the home page and the selected company page.
             </p>
           </div>
         ) : (
