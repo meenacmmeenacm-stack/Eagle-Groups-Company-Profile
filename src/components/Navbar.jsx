@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronDown, Menu, X } from 'lucide-react';
+import { ChevronDown, LayoutDashboard, Menu, X } from 'lucide-react';
 import { siteContent } from '../data/siteContent';
 import { EagleLogo } from './EagleLogo';
 
@@ -175,6 +175,16 @@ export function Navbar() {
                 Contact Us
               </Link>
             </li>
+            <li>
+              <Link
+                to="/admin"
+                aria-label="Open Eagle Groups admin panel"
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-gold-500/70 bg-gold-500/10 px-4 py-2 text-sm font-semibold text-gold-300 shadow-sm transition-all duration-200 hover:border-gold-400 hover:bg-gold-500 hover:text-navy-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900"
+              >
+                <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                Admin Panel
+              </Link>
+            </li>
           </ul>
         </div>
 
@@ -210,6 +220,14 @@ export function Navbar() {
                 <Link to="/#why-choose-us" className="py-3.5 text-base font-medium text-white">Why Choose Us</Link>
                 <Link to="/#contact" className="py-3.5 text-base font-medium text-white">Contact Us</Link>
               </div>
+              <Link
+                to="/admin"
+                aria-label="Open Eagle Groups admin panel"
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-gold-500/70 bg-gold-500/10 px-5 py-3.5 text-base font-semibold text-gold-300 transition-colors hover:bg-gold-500 hover:text-navy-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+              >
+                <LayoutDashboard className="h-5 w-5" aria-hidden="true" />
+                Admin Panel
+              </Link>
             </div>
           </motion.div>
         )}
