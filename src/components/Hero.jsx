@@ -35,7 +35,7 @@ export function Hero() {
   return (
     <section
       id="home"
-      className="relative flex min-h-[82svh] flex-col justify-center overflow-hidden bg-navy-900 pt-20 text-white"
+      className="relative flex min-h-[82svh] flex-col justify-start overflow-hidden bg-navy-900 pt-20 text-white"
     >
       {/* Realistic corporate architecture background with subtle zoom */}
       <motion.img
@@ -61,7 +61,7 @@ export function Hero() {
       {/* Subtle animated wing line accent */}
       <HeroWingBackground />
 
-      <div className="relative z-10 mx-auto grid w-full max-w-[1440px] items-center gap-12 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:py-20 xl:px-10 xl:py-24">
+      <div className="relative z-10 mx-auto grid w-full max-w-[1440px] items-center gap-12 px-4 pb-16 pt-8 sm:px-6 sm:pb-20 sm:pt-10 lg:grid-cols-12 lg:gap-10 lg:pb-20 lg:pt-12 xl:px-10 xl:pb-24 xl:pt-14">
         <div className="max-w-3xl lg:col-span-6">
           <motion.div {...fadeUp(0.06)} className="mb-6 inline-flex items-center gap-3">
             <span className="h-[2px] w-10 bg-gold-500" aria-hidden="true" />
