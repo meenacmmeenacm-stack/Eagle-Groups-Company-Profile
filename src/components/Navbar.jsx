@@ -81,7 +81,7 @@ export function Navbar() {
 
         {/* Desktop Links */}
         <div className="hidden shrink-0 items-center xl:flex">
-          <ul className="flex items-center gap-5 2xl:gap-7">
+          <ul className="flex items-center gap-4 2xl:gap-6">
             <li>
               <Link to="/" className={navLinkClass(isHome && (!hash || hash === '#home'))}>
                 Home
@@ -164,6 +164,14 @@ export function Navbar() {
 
             <li>
               <Link
+                to="/company-profile-download"
+                className={navLinkClass(pathname === '/company-profile-download')}
+              >
+                Company Profile
+              </Link>
+            </li>
+            <li>
+              <Link
                 to="/#why-choose-us"
                 className={navLinkClass(isHome && hash === '#why-choose-us')}
               >
@@ -216,6 +224,7 @@ export function Navbar() {
               <div className="flex flex-col divide-y divide-white/10">
                 <Link to="/" className="py-3.5 text-base font-medium text-white">Home</Link>
                 <Link to="/about" className="py-3.5 text-base font-medium text-white">About Us</Link>
+                <Link to="/company-profile-download" className="py-3.5 text-base font-medium text-white">Company Profile</Link>
                 <Link to="/#companies" className="py-3.5 text-base font-medium text-white">Our Companies</Link>
                 <Link to="/#why-choose-us" className="py-3.5 text-base font-medium text-white">Why Choose Us</Link>
                 <Link to="/#contact" className="py-3.5 text-base font-medium text-white">Contact Us</Link>

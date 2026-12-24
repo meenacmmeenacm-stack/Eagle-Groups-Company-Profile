@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage';
 import { AboutPage } from './pages/AboutPage';
 import { LegalPage } from './pages/LegalPage';
 import { CompanyServicePage } from './pages/CompanyServicePage';
+import { CompanyProfileDownloadPage } from './pages/CompanyProfileDownloadPage';
 import { AdminPage } from './pages/AdminPage';
 
 function AppRoutes() {
@@ -34,6 +35,7 @@ function AppRoutes() {
           <Routes location={location} key={location.pathname}>
             <Route path="/" element={<HomePage />} />
             <Route path="/about" element={<AboutPage />} />
+            <Route path="/company-profile-download" element={<CompanyProfileDownloadPage />} />
             <Route path="/privacy-policy" element={<LegalPage type="privacy" />} />
             <Route path="/terms-and-conditions" element={<LegalPage type="terms" />} />
             {siteContent.companies.map((company) => (
