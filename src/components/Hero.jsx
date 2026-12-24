@@ -158,12 +158,18 @@ export function Hero() {
             <motion.div
               key={stat.label}
               {...fadeUp(0.78 + index * 0.08)}
-              className="rounded-[1.6rem] border border-blue-100 bg-white px-4 py-5 text-center shadow-xl shadow-navy-950/20 sm:py-6"
+              className="group relative overflow-hidden rounded-[1.6rem] border border-gold-500/25 bg-navy-950/55 px-4 py-5 text-center shadow-xl shadow-navy-950/30 backdrop-blur-md transition-colors duration-300 hover:border-gold-400/60 hover:bg-navy-900/70 sm:py-6"
             >
-              <p className="font-display text-4xl font-extrabold leading-none tracking-tight text-blue-700 sm:text-5xl">
+              <span
+                className="mx-auto mb-4 block h-[2px] w-10 bg-gold-500 transition-all duration-300 group-hover:w-14"
+                aria-hidden="true"
+              />
+              <p className="font-display text-4xl font-bold leading-none tracking-tight text-gold-400 sm:text-5xl">
                 {stat.value}
               </p>
-              <p className="mt-2.5 text-sm font-bold text-navy-900 sm:text-base">{stat.label}</p>
+              <p className="mt-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-100 sm:text-sm">
+                {stat.label}
+              </p>
             </motion.div>
           ))}
         </motion.div>
