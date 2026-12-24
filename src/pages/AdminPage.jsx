@@ -964,6 +964,8 @@ export function AdminPage() {
               }
               onDeleteCard={async (card) => {
                 const paths = [
+                  card.photo_path,
+                  card.logo_path,
                   card.front_image_path,
                   card.back_image_path,
                   card.original_file_path,

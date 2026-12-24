@@ -295,7 +295,15 @@ export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Gr
           </p>
         </Reveal>
 
-        <div className="mt-14 grid grid-cols-1 gap-x-10 gap-y-14 md:grid-cols-2">
+        <div
+          className={`mt-14 grid grid-cols-1 gap-x-10 gap-y-14 ${
+            cards.length === 1
+              ? 'mx-auto max-w-[640px]'
+              : cards.length === 2
+                ? 'mx-auto max-w-6xl md:grid-cols-2'
+                : 'md:grid-cols-2 xl:grid-cols-3'
+          }`}
+        >
           {cards.map((card, index) => {
             const flipped = flippedIds.has(card.id);
             const downloadUrl = card.original_file_url || card.front_image_url;
@@ -307,7 +315,7 @@ export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Gr
               companyName;
             return (
               <Reveal key={card.id} delay={index * 0.08}>
-                <article className="mx-auto w-full max-w-[560px]">
+                <article className="mx-auto w-full max-w-[600px]">
                   <VisitingCard3D
                     card={card}
                     companyName={cardCompanyName}
@@ -322,7 +330,14 @@ export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Gr
                       {card.department ? ` · ${card.department}` : ''}
                     </p>
                     {!companySlug && (
-                      <p className="mt-1.5 text-xs font-medium text-slate-300">{cardCompanyName}</p>
+                      <p className="mt-1.5 text-xs font-medium text-slate-300">
+                        {card.display_company_name || cardCompanyName}
+                      </p>
+                    )}
+                    {card.employee_id && (
+                      <p className="mt-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                        Employee ID · {card.employee_id}
+                      </p>
                     )}
                   </div>
 

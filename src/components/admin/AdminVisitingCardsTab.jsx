@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   BadgeCheck,
   BookOpenCheck,
   CheckCircle2,
@@ -10,18 +13,28 @@ import {
   FileText,
   ImageUp,
   Info,
+  LayoutTemplate,
+  Palette,
   Pencil,
   Rotate3D,
   Save,
   Search,
   ShieldCheck,
   Trash2,
+  Type,
   UploadCloud,
   X,
 } from 'lucide-react';
 import { siteContent } from '../../data/siteContent';
 import { supabase } from '../../lib/supabase';
 import { VisitingCard3D } from '../VisitingCard3D';
+import {
+  DEFAULT_VISITING_CARD_DESIGN,
+  VISITING_CARD_COLOR_THEMES,
+  VISITING_CARD_FONTS,
+  VISITING_CARD_TEMPLATES,
+  getVisitingCardTheme,
+} from '../../lib/visitingCardDesign';
 import { ConfirmDialog } from './ConfirmDialog';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -39,6 +52,16 @@ const EMPTY_FORM = {
   whatsapp: '',
   sort_order: 0,
   is_published: true,
+  ...DEFAULT_VISITING_CARD_DESIGN,
+};
+
+const TEMPLATE_SUGGESTED_THEMES = {
+  'executive-navy': 'navy-gold',
+  'clean-white': 'clean-white',
+  'royal-center': 'royal-purple',
+  'modern-band': 'ocean-blue',
+  'photo-profile': 'teal-mint',
+  'gold-premium': 'black-gold',
 };
 
 function formatBytes(bytes = 0) {
@@ -117,6 +140,20 @@ async function validateCardImage(file, label) {
   };
 }
 
+async function validateProfileImage(file, label) {
+  if (!IMAGE_TYPES.includes(normalizedMimeType(file))) {
+    throw new Error(`${label} must be a JPG, PNG, or WebP image.`);
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error(`${label} must be 5 MB or smaller. Current size: ${formatBytes(file.size)}.`);
+  }
+  const { width, height } = await readImageDimensions(file);
+  if (width < 200 || height < 200) {
+    throw new Error(`${label} is too small (${width} × ${height}px). Upload at least 200 × 200px; 800 × 800px is recommended.`);
+  }
+  return { width, height, ratio: width / height, warning: '' };
+}
+
 function validateOriginal(file) {
   if (!ORIGINAL_TYPES.includes(normalizedMimeType(file))) {
     throw new Error('Original file must be PDF, JPG, PNG, or WebP.');
@@ -136,6 +173,7 @@ function UploadField({
   existingName,
   onSelect,
   onClear,
+  previewClassName = 'aspect-[1.75/1] w-full max-w-sm object-cover',
 }) {
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
@@ -178,7 +216,7 @@ function UploadField({
           <img
             src={previewUrl}
             alt={`${title} preview`}
-            className="aspect-[1.75/1] w-full max-w-sm rounded-xl object-cover shadow-md ring-1 ring-slate-200"
+            className={`${previewClassName} rounded-xl shadow-md ring-1 ring-slate-200`}
           />
         ) : (
           <>
@@ -231,6 +269,31 @@ function UploadField({
   );
 }
 
+function OptionGroup({ label, value, options, onChange }) {
+  return (
+    <div>
+      <label className="text-xs font-bold text-navy-900">{label}</label>
+      <div className="mt-1.5 flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-surface-muted p-1.5">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onChange(option.value)}
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+              value === option.value
+                ? 'bg-navy-900 text-gold-300 shadow-sm'
+                : 'text-ink-secondary hover:bg-white hover:text-navy-900'
+            }`}
+          >
+            {option.icon}
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function AdminVisitingCardsTab({
   cards,
   onSaveCard,
@@ -240,7 +303,7 @@ export function AdminVisitingCardsTab({
 }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [editing, setEditing] = useState(null);
-  const [files, setFiles] = useState({ front: null, back: null, original: null });
+  const [files, setFiles] = useState({ front: null, back: null, original: null, photo: null, logo: null });
   const [saving, setSaving] = useState(false);
   const [previewFlipped, setPreviewFlipped] = useState(false);
   const [search, setSearch] = useState('');
@@ -261,8 +324,10 @@ export function AdminVisitingCardsTab({
       ...form,
       front_image_url: files.front?.previewUrl || editing?.front_image_url || '',
       back_image_url: files.back?.previewUrl || editing?.back_image_url || '',
+      photo_url: files.photo?.previewUrl || editing?.photo_url || '',
+      logo_url: files.logo?.previewUrl || editing?.logo_url || '',
     }),
-    [editing, files.back, files.front, form]
+    [editing, files.back, files.front, files.logo, files.photo, form]
   );
 
   const filteredCards = useMemo(() => {
@@ -271,7 +336,7 @@ export function AdminVisitingCardsTab({
       const matchesCompany = companyFilter === 'all' || card.company_slug === companyFilter;
       const matchesSearch =
         !query ||
-        [card.manager_name, card.designation, card.department, card.email, card.phone]
+        [card.manager_name, card.designation, card.department, card.employee_id, card.display_company_name, card.card_title, card.email, card.phone]
           .filter(Boolean)
           .join(' ')
           .toLowerCase()
@@ -293,6 +358,36 @@ export function AdminVisitingCardsTab({
 
   const updateForm = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
+  const applyColorTheme = (themeId) => {
+    const theme = getVisitingCardTheme(themeId);
+    setForm((current) => ({
+      ...current,
+      color_theme: theme.id,
+      primary_color: theme.primary_color,
+      secondary_color: theme.secondary_color,
+      accent_color: theme.accent_color,
+      text_color: theme.text_color,
+    }));
+  };
+
+  const applyTemplate = (templateId) => {
+    const theme = getVisitingCardTheme(TEMPLATE_SUGGESTED_THEMES[templateId]);
+    setForm((current) => ({
+      ...current,
+      template_id: templateId,
+      color_theme: theme.id,
+      primary_color: theme.primary_color,
+      secondary_color: theme.secondary_color,
+      accent_color: theme.accent_color,
+      text_color: theme.text_color,
+      alignment: templateId === 'royal-center' ? 'center' : current.alignment,
+      logo_position: templateId === 'royal-center' ? 'center' : current.logo_position,
+    }));
+  };
+
+  const updateCustomColor = (field, value) =>
+    setForm((current) => ({ ...current, [field]: value, color_theme: 'custom' }));
+
   const clearFile = (kind) => {
     setFiles((current) => {
       if (current[kind]?.previewUrl) URL.revokeObjectURL(current[kind].previewUrl);
@@ -306,6 +401,8 @@ export function AdminVisitingCardsTab({
       if (kind === 'front') meta = await validateCardImage(file, 'Front side');
       if (kind === 'back') meta = await validateCardImage(file, 'Back side');
       if (kind === 'original') validateOriginal(file);
+      if (kind === 'photo') meta = await validateProfileImage(file, 'Employee photo');
+      if (kind === 'logo') meta = await validateProfileImage(file, 'Company logo');
 
       setFiles((current) => {
         if (current[kind]?.previewUrl) URL.revokeObjectURL(current[kind].previewUrl);
@@ -318,7 +415,14 @@ export function AdminVisitingCardsTab({
           },
         };
       });
-      const message = `${kind === 'original' ? 'Original file' : `${kind[0].toUpperCase()}${kind.slice(1)} side`} checked and ready. Now click “Publish visiting card”.`;
+      const labels = {
+        front: 'Front side',
+        back: 'Back side',
+        original: 'Original file',
+        photo: 'Employee photo',
+        logo: 'Company logo',
+      };
+      const message = `${labels[kind]} checked and ready. Check the live preview, then click “Publish visiting card”.`;
       setFormStatus({ type: 'success', message });
       onNotify('success', message);
     } catch (error) {
@@ -332,7 +436,7 @@ export function AdminVisitingCardsTab({
     Object.values(files).forEach((item) => {
       if (item?.previewUrl) URL.revokeObjectURL(item.previewUrl);
     });
-    setFiles({ front: null, back: null, original: null });
+    setFiles({ front: null, back: null, original: null, photo: null, logo: null });
     setEditing(null);
     setForm(EMPTY_FORM);
     setPreviewFlipped(false);
@@ -352,6 +456,25 @@ export function AdminVisitingCardsTab({
       whatsapp: card.whatsapp || '',
       sort_order: card.sort_order || 0,
       is_published: Boolean(card.is_published),
+      display_company_name: card.display_company_name || '',
+      card_title: card.card_title || '',
+      employee_id: card.employee_id || '',
+      address: card.address || '',
+      website: card.website || '',
+      template_id: card.template_id || DEFAULT_VISITING_CARD_DESIGN.template_id,
+      color_theme: card.color_theme || DEFAULT_VISITING_CARD_DESIGN.color_theme,
+      primary_color: card.primary_color || DEFAULT_VISITING_CARD_DESIGN.primary_color,
+      secondary_color: card.secondary_color || DEFAULT_VISITING_CARD_DESIGN.secondary_color,
+      accent_color: card.accent_color || DEFAULT_VISITING_CARD_DESIGN.accent_color,
+      text_color: card.text_color || DEFAULT_VISITING_CARD_DESIGN.text_color,
+      gradient_angle: card.gradient_angle ?? DEFAULT_VISITING_CARD_DESIGN.gradient_angle,
+      font_style: card.font_style || DEFAULT_VISITING_CARD_DESIGN.font_style,
+      alignment: card.alignment || DEFAULT_VISITING_CARD_DESIGN.alignment,
+      logo_position: card.logo_position || DEFAULT_VISITING_CARD_DESIGN.logo_position,
+      photo_shape: card.photo_shape || DEFAULT_VISITING_CARD_DESIGN.photo_shape,
+      photo_position: card.photo_position || DEFAULT_VISITING_CARD_DESIGN.photo_position,
+      show_logo: card.show_logo !== false,
+      show_photo: card.show_photo !== false,
     });
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -402,6 +525,12 @@ export function AdminVisitingCardsTab({
       }
 
       const folder = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      if (files.photo) setFormStatus({ type: 'info', message: 'Uploading employee photo…' });
+      const photoUpload = await uploadOne('photo', files.photo, folder);
+      if (photoUpload) uploadedPaths.push(photoUpload.path);
+      if (files.logo) setFormStatus({ type: 'info', message: 'Uploading company logo…' });
+      const logoUpload = await uploadOne('logo', files.logo, folder);
+      if (logoUpload) uploadedPaths.push(logoUpload.path);
       if (files.front) setFormStatus({ type: 'info', message: 'Uploading front side image to Supabase Storage…' });
       const frontUpload = await uploadOne('front', files.front, folder);
       if (frontUpload) uploadedPaths.push(frontUpload.path);
@@ -422,6 +551,29 @@ export function AdminVisitingCardsTab({
         whatsapp: form.whatsapp.trim(),
         sort_order: Number(form.sort_order) || 0,
         is_published: Boolean(form.is_published),
+        display_company_name: form.display_company_name.trim(),
+        card_title: form.card_title.trim(),
+        employee_id: form.employee_id.trim(),
+        address: form.address.trim(),
+        website: form.website.trim(),
+        photo_path: photoUpload?.path || editing?.photo_path || '',
+        photo_url: photoUpload?.url || editing?.photo_url || '',
+        logo_path: logoUpload?.path || editing?.logo_path || '',
+        logo_url: logoUpload?.url || editing?.logo_url || '',
+        template_id: form.template_id,
+        color_theme: form.color_theme,
+        primary_color: form.primary_color,
+        secondary_color: form.secondary_color,
+        accent_color: form.accent_color,
+        text_color: form.text_color,
+        gradient_angle: Number(form.gradient_angle) || 0,
+        font_style: form.font_style,
+        alignment: form.alignment,
+        logo_position: form.logo_position,
+        photo_shape: form.photo_shape,
+        photo_position: form.photo_position,
+        show_logo: Boolean(form.show_logo),
+        show_photo: Boolean(form.show_photo),
         front_image_path: frontUpload?.path || editing?.front_image_path || '',
         front_image_url: frontUpload?.url || editing?.front_image_url || '',
         back_image_path: backUpload?.path || editing?.back_image_path || '',
@@ -443,6 +595,8 @@ export function AdminVisitingCardsTab({
 
       if (editing) {
         const replacedPaths = [
+          photoUpload ? editing.photo_path : '',
+          logoUpload ? editing.logo_path : '',
           frontUpload ? editing.front_image_path : '',
           backUpload ? editing.back_image_path : '',
           originalUpload ? editing.original_file_path : '',
@@ -492,18 +646,18 @@ export function AdminVisitingCardsTab({
             </div>
             <h2 className="mt-4 font-display text-2xl font-bold">3D Manager Visiting Cards</h2>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-300">
-              You can publish in two ways: enter the manager data to generate a premium 3D card
-              automatically, or upload front/back landscape images to show the actual card design.
-              Uploaded images always take priority. You can add multiple visiting cards, one person
-              at a time.
+              Design each card in the Admin Panel: custom logo and company title, employee photo,
+              employee ID, address, predefined template, predefined or custom gradient colors, clean
+              font style and alignment. Uploaded front/back images still take priority when present.
+              You can add multiple visiting cards, one person at a time.
             </p>
             <ol className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
               {[
                 'Select Eagle Vision Tech (or another group company).',
-                'Enter manager name, designation, department, phone, email, and WhatsApp.',
-                'Optional: upload a front image. If blank, the entered data generates the card front.',
-                'Optional: upload a back image. If blank, contact details generate the card back.',
-                'Optionally upload the original PDF/JPG/PNG for download.',
+                'Enter name, designation, department, employee ID, address and contact details.',
+                'Choose a predefined template and color theme, or customize gradient colors and font.',
+                'Upload employee photo and company logo, then set alignment and photo position/shape.',
+                'Optional: upload actual front/back images or original PDF; uploaded card images take priority.',
                 'Check the live 3D preview, keep Published ON, publish, then repeat to add more cards.',
               ].map((step, index) => (
                 <li key={step} className="flex gap-3 rounded-2xl border border-white/10 bg-white/5 p-3.5">
@@ -594,6 +748,26 @@ export function AdminVisitingCardsTab({
               </select>
             </div>
             <div>
+              <label className="text-xs font-bold text-navy-900">Company title on card</label>
+              <input
+                value={form.display_company_name}
+                onChange={(event) => updateForm('display_company_name', event.target.value)}
+                placeholder="Blank = selected company name"
+                className={inputClass}
+              />
+              <p className="mt-1 text-[0.68rem] text-ink-secondary">Custom title shown beside the logo.</p>
+            </div>
+            <div>
+              <label className="text-xs font-bold text-navy-900">Card title / tagline</label>
+              <input
+                value={form.card_title}
+                onChange={(event) => updateForm('card_title', event.target.value)}
+                placeholder="e.g. CCTV · Networking · IT Solutions"
+                className={inputClass}
+              />
+              <p className="mt-1 text-[0.68rem] text-ink-secondary">Shown under the company title.</p>
+            </div>
+            <div>
               <label className="text-xs font-bold text-navy-900">Manager name *</label>
               <input
                 value={form.manager_name}
@@ -619,6 +793,15 @@ export function AdminVisitingCardsTab({
                 value={form.department}
                 onChange={(event) => updateForm('department', event.target.value)}
                 placeholder="e.g. CCTV & Networking"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-navy-900">Employee ID</label>
+              <input
+                value={form.employee_id}
+                onChange={(event) => updateForm('employee_id', event.target.value)}
+                placeholder="e.g. EVT-1024"
                 className={inputClass}
               />
             </div>
@@ -661,9 +844,258 @@ export function AdminVisitingCardsTab({
                 className={inputClass}
               />
             </div>
+            <div>
+              <label className="text-xs font-bold text-navy-900">Website</label>
+              <input
+                value={form.website}
+                onChange={(event) => updateForm('website', event.target.value)}
+                placeholder="www.eaglegroupsindia.com"
+                className={inputClass}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-xs font-bold text-navy-900">Address</label>
+              <textarea
+                value={form.address}
+                onChange={(event) => updateForm('address', event.target.value)}
+                placeholder="Office address shown on the card back"
+                rows={2}
+                className={`${inputClass} resize-y`}
+              />
+            </div>
           </div>
 
+          <section className="mt-7 rounded-3xl border border-gold-500/35 bg-gradient-to-br from-amber-50 via-white to-slate-50 p-5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-navy-900 text-gold-300">
+                <Palette className="h-5 w-5" />
+              </span>
+              <div>
+                <h4 className="font-display text-base font-bold text-navy-900">Card Design Studio</h4>
+                <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary">
+                  Every change updates the live 3D preview and the published home-page card. Uploaded
+                  front/back card images take priority over the generated design.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <label className="flex items-center gap-2 text-xs font-bold text-navy-900">
+                <LayoutTemplate className="h-4 w-4 text-gold-700" /> Predefined card templates
+              </label>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {VISITING_CARD_TEMPLATES.map((template) => {
+                  const theme = getVisitingCardTheme(TEMPLATE_SUGGESTED_THEMES[template.id]);
+                  const selected = form.template_id === template.id;
+                  return (
+                    <button
+                      key={template.id}
+                      type="button"
+                      onClick={() => applyTemplate(template.id)}
+                      className={`rounded-2xl border p-2.5 text-left transition-all ${
+                        selected
+                          ? 'border-gold-500 bg-white shadow-md ring-2 ring-gold-500/25'
+                          : 'border-slate-200 bg-white/80 hover:border-gold-400'
+                      }`}
+                    >
+                      <span
+                        className="flex aspect-[1.75/1] flex-col justify-between overflow-hidden rounded-xl p-2.5"
+                        style={{
+                          background: `linear-gradient(135deg, ${theme.primary_color}, ${theme.secondary_color})`,
+                          color: theme.text_color,
+                        }}
+                      >
+                        <span className="flex items-center gap-1.5 text-[0.55rem] font-extrabold">
+                          <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: theme.accent_color }} />
+                          Eagle Vision Tech
+                        </span>
+                        <span>
+                          <span className="block text-[0.68rem] font-extrabold">Your Name</span>
+                          <span className="block text-[0.48rem] font-bold uppercase tracking-wider" style={{ color: theme.accent_color }}>
+                            Designation
+                          </span>
+                        </span>
+                      </span>
+                      <span className="mt-2 block text-xs font-extrabold text-navy-900">{template.name}</span>
+                      <span className="mt-0.5 block text-[0.65rem] leading-snug text-ink-secondary">{template.description}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <label className="text-xs font-bold text-navy-900">Predefined color templates</label>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {VISITING_CARD_COLOR_THEMES.map((theme) => (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    onClick={() => applyColorTheme(theme.id)}
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold transition-all ${
+                      form.color_theme === theme.id
+                        ? 'border-gold-500 bg-white text-navy-900 shadow ring-2 ring-gold-500/25'
+                        : 'border-slate-200 bg-white text-ink-secondary hover:border-gold-400'
+                    }`}
+                  >
+                    <span
+                      className="h-5 w-9 rounded-full ring-1 ring-black/10"
+                      style={{ background: `linear-gradient(90deg, ${theme.primary_color} 0 45%, ${theme.secondary_color} 45% 75%, ${theme.accent_color} 75%)` }}
+                    />
+                    {theme.name}
+                  </button>
+                ))}
+                {form.color_theme === 'custom' && (
+                  <span className="inline-flex items-center rounded-full bg-navy-900 px-3 py-2 text-xs font-bold text-gold-300">
+                    Custom colors active
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {[
+                ['primary_color', 'Gradient start color'],
+                ['secondary_color', 'Gradient end color'],
+                ['accent_color', 'Accent / line color'],
+                ['text_color', 'Text color'],
+              ].map(([field, label]) => (
+                <label key={field} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+                  <span>
+                    <span className="block text-xs font-bold text-navy-900">{label}</span>
+                    <span className="mt-0.5 block font-mono text-[0.68rem] uppercase text-ink-secondary">{form[field]}</span>
+                  </span>
+                  <input
+                    type="color"
+                    value={form[field]}
+                    onChange={(event) => updateCustomColor(field, event.target.value)}
+                    className="h-11 w-14 cursor-pointer rounded-lg border border-slate-200 bg-white p-1"
+                    aria-label={label}
+                  />
+                </label>
+              ))}
+              <div className="sm:col-span-2">
+                <div className="flex items-center justify-between gap-3">
+                  <label className="text-xs font-bold text-navy-900">Gradient direction</label>
+                  <span className="rounded-full bg-navy-900 px-2.5 py-1 text-[0.68rem] font-bold text-gold-300">
+                    {form.gradient_angle}°
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="360"
+                  step="5"
+                  value={form.gradient_angle}
+                  onChange={(event) => updateForm('gradient_angle', Number(event.target.value))}
+                  className="mt-2 w-full accent-[#b8912f]"
+                />
+                <div
+                  className="mt-2 h-4 rounded-full ring-1 ring-black/10"
+                  style={{ background: `linear-gradient(${form.gradient_angle}deg, ${form.primary_color}, ${form.secondary_color})` }}
+                />
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="flex items-center gap-2 text-xs font-bold text-navy-900">
+                  <Type className="h-4 w-4 text-gold-700" /> Font style
+                </label>
+                <select
+                  value={form.font_style}
+                  onChange={(event) => updateForm('font_style', event.target.value)}
+                  className={inputClass}
+                >
+                  {VISITING_CARD_FONTS.map((font) => (
+                    <option key={font.id} value={font.id} style={{ fontFamily: font.family }}>
+                      {font.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[0.68rem] text-ink-secondary">Clean, clear fonts selected for visiting-card readability.</p>
+              </div>
+              <OptionGroup
+                label="Card text alignment"
+                value={form.alignment}
+                onChange={(value) => updateForm('alignment', value)}
+                options={[
+                  { value: 'left', label: 'Left', icon: <AlignLeft className="h-3.5 w-3.5" /> },
+                  { value: 'center', label: 'Center', icon: <AlignCenter className="h-3.5 w-3.5" /> },
+                  { value: 'right', label: 'Right', icon: <AlignRight className="h-3.5 w-3.5" /> },
+                ]}
+              />
+              <OptionGroup
+                label="Logo position"
+                value={form.logo_position}
+                onChange={(value) => updateForm('logo_position', value)}
+                options={[
+                  { value: 'left', label: 'Left' },
+                  { value: 'center', label: 'Center' },
+                  { value: 'right', label: 'Right' },
+                ]}
+              />
+              <OptionGroup
+                label="Photo position"
+                value={form.photo_position}
+                onChange={(value) => updateForm('photo_position', value)}
+                options={[
+                  { value: 'left', label: 'Left' },
+                  { value: 'right', label: 'Right' },
+                ]}
+              />
+              <OptionGroup
+                label="Photo shape"
+                value={form.photo_shape}
+                onChange={(value) => updateForm('photo_shape', value)}
+                options={[
+                  { value: 'rounded', label: 'Rounded' },
+                  { value: 'circle', label: 'Circle' },
+                  { value: 'square', label: 'Square' },
+                ]}
+              />
+              <div className="grid gap-2">
+                {[
+                  ['show_logo', 'Show logo'],
+                  ['show_photo', 'Show employee photo'],
+                ].map(([field, label]) => (
+                  <label key={field} className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-navy-900">
+                    {label}
+                    <input
+                      type="checkbox"
+                      checked={form[field]}
+                      onChange={(event) => updateForm(field, event.target.checked)}
+                      className="h-4 w-4 accent-[#b8912f]"
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          </section>
+
           <div className="mt-6 grid gap-5 lg:grid-cols-2">
+            <UploadField
+              title="Employee photo (optional)"
+              description="JPG/PNG/WebP · square recommended · max 5 MB"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+              fileState={files.photo}
+              existingUrl={editing?.photo_url}
+              existingName={editing?.photo_url ? 'Current employee photo' : ''}
+              previewClassName="aspect-square w-36 max-w-full object-cover"
+              onSelect={(file) => selectFile('photo', file)}
+              onClear={() => clearFile('photo')}
+            />
+            <UploadField
+              title="Custom company logo (optional)"
+              description="Transparent PNG recommended · max 5 MB"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+              fileState={files.logo}
+              existingUrl={editing?.logo_url}
+              existingName={editing?.logo_url ? 'Current custom logo' : ''}
+              previewClassName="aspect-square w-36 max-w-full bg-white object-contain p-3"
+              onSelect={(file) => selectFile('logo', file)}
+              onClear={() => clearFile('logo')}
+            />
             <UploadField
               title="Front side image (optional)"
               description="Optional JPG/PNG/WebP · if blank, generated from entered data"
@@ -744,7 +1176,7 @@ export function AdminVisitingCardsTab({
           </button>
         </form>
 
-        <aside className="rounded-3xl border border-line-subtle bg-[radial-gradient(circle_at_top,#263d63,#101e35_58%,#0a1424)] p-6 text-white shadow-sm">
+        <aside className="h-fit rounded-3xl border border-line-subtle bg-[radial-gradient(circle_at_top,#263d63,#101e35_58%,#0a1424)] p-6 text-white shadow-sm xl:sticky xl:top-24">
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-gold-400">Live admin preview</p>
@@ -775,13 +1207,13 @@ export function AdminVisitingCardsTab({
             </p>
             <p className="flex gap-2">
               <FileImage className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" />
-              If no back image is uploaded, the website creates a premium navy-and-gold contact back
-              automatically. Uploading the real back design is still recommended.
+              Template, gradient colors, font, alignment, logo and photo update here immediately.
+              The same design is published on the home page and company page.
             </p>
             <p className="flex gap-2">
               <Download className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" />
-              Visitors can preview with zoom/fullscreen and download the original file. If no original
-              is uploaded, the front image is downloaded.
+              Visitors can flip, preview with zoom/fullscreen, and download an uploaded original/front
+              file when available.
             </p>
           </div>
         </aside>
@@ -791,10 +1223,10 @@ export function AdminVisitingCardsTab({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h3 className="font-display text-lg font-bold text-navy-900">
-              Uploaded Visiting Cards ({cards.length})
+              Visiting Cards ({cards.length})
             </h3>
             <p className="mt-1 text-xs text-ink-secondary">
-              Edit details, replace front/back/original files, publish, hide, or delete cards.
+              Edit details and design, replace photo/logo/front/back/original files, publish, hide, or delete cards.
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
@@ -870,9 +1302,10 @@ export function AdminVisitingCardsTab({
                       </span>
                     </div>
                     <p className="mt-3 text-xs leading-relaxed text-ink-secondary">
-                      Front: {card.front_image_url ? 'uploaded image' : 'generated from entered data'} ·
-                      Back: {card.back_image_url ? 'uploaded image' : 'auto-generated'} ·
-                      Original: {card.original_file_name || (card.front_image_url ? 'front image download' : 'not uploaded')}
+                      Template: {card.template_id || 'executive-navy'} · Theme: {card.color_theme || 'navy-gold'} ·
+                      Photo: {card.photo_url ? 'uploaded' : 'not uploaded'} · Logo: {card.logo_url ? 'custom' : 'Eagle default'} ·
+                      Front: {card.front_image_url ? 'uploaded image' : 'generated design'} ·
+                      Back: {card.back_image_url ? 'uploaded image' : 'generated design'}
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button
@@ -922,7 +1355,7 @@ export function AdminVisitingCardsTab({
         title="Delete visiting card?"
         description={
           deleteTarget
-            ? `Delete ${deleteTarget.manager_name}'s front, back, and original files from Storage? This cannot be undone.`
+            ? `Delete ${deleteTarget.manager_name}'s photo, logo, front, back, and original files from Storage? This cannot be undone.`
             : ''
         }
         confirmLabel="Delete card"
