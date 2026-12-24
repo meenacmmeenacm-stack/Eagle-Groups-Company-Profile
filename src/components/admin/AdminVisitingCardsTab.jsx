@@ -16,7 +16,6 @@ import {
   LayoutTemplate,
   Palette,
   Pencil,
-  Rotate3D,
   Save,
   Search,
   ShieldCheck,
@@ -27,7 +26,7 @@ import {
 } from 'lucide-react';
 import { siteContent } from '../../data/siteContent';
 import { supabase } from '../../lib/supabase';
-import { VisitingCard3D } from '../VisitingCard3D';
+import { VisitingCardPair } from '../VisitingCard3D';
 import {
   DEFAULT_VISITING_CARD_DESIGN,
   VISITING_CARD_COLOR_THEMES,
@@ -305,7 +304,6 @@ export function AdminVisitingCardsTab({
   const [editing, setEditing] = useState(null);
   const [files, setFiles] = useState({ front: null, back: null, original: null, photo: null, logo: null });
   const [saving, setSaving] = useState(false);
-  const [previewFlipped, setPreviewFlipped] = useState(false);
   const [search, setSearch] = useState('');
   const [companyFilter, setCompanyFilter] = useState('all');
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -1180,30 +1178,22 @@ export function AdminVisitingCardsTab({
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-gold-400">Live admin preview</p>
-              <h3 className="mt-1 font-display text-lg font-bold">3D flip presentation</h3>
+              <h3 className="mt-1 font-display text-lg font-bold">Front &amp; Back presentation</h3>
             </div>
             <BadgeCheck className="h-6 w-6 text-gold-400" />
           </div>
           <div className="mt-8 px-1 sm:px-4">
-            <VisitingCard3D
+            <VisitingCardPair
               card={previewCard}
               companyName={companyName}
-              flipped={previewFlipped}
-              onFlip={() => setPreviewFlipped((value) => !value)}
+              className="grid grid-cols-1 gap-6"
             />
           </div>
-          <button
-            type="button"
-            onClick={() => setPreviewFlipped((value) => !value)}
-            className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full bg-gold-500 px-5 py-2.5 text-xs font-black uppercase tracking-wide text-navy-950 hover:bg-gold-400"
-          >
-            <Rotate3D className="h-4 w-4" /> Flip preview
-          </button>
           <div className="mt-7 space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-xs leading-relaxed text-slate-300">
             <p className="flex gap-2">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" />
-              Move the mouse over the card to check the 3D tilt and light reflection. Click the card
-              or Flip Preview to see the back.
+              Front is the brand side with logo and company name only. Back is the contact side
+              with employee name, designation and contact details.
             </p>
             <p className="flex gap-2">
               <FileImage className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" />
@@ -1212,8 +1202,8 @@ export function AdminVisitingCardsTab({
             </p>
             <p className="flex gap-2">
               <Download className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" />
-              Visitors can flip, preview with zoom/fullscreen, and download an uploaded original/front
-              file when available.
+              Visitors see Front and Back side by side on desktop, stacked on mobile, and can
+              download a sheet containing both sides.
             </p>
           </div>
         </aside>
@@ -1272,15 +1262,11 @@ export function AdminVisitingCardsTab({
               return (
                 <article key={card.id} className="overflow-hidden rounded-2xl border border-line-subtle bg-surface-muted">
                   <div className="bg-navy-900 p-4">
-                    {card.front_image_url ? (
-                      <img
-                        src={card.front_image_url}
-                        alt={`${card.manager_name} visiting card front`}
-                        className="aspect-[1.75/1] w-full rounded-xl object-cover shadow-lg"
-                      />
-                    ) : (
-                      <VisitingCard3D card={card} companyName={cardCompany} interactive={false} />
-                    )}
+                    <VisitingCardPair
+                      card={card}
+                      companyName={cardCompany}
+                      className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+                    />
                   </div>
                   <div className="p-5">
                     <div className="flex items-start justify-between gap-3">
@@ -1304,8 +1290,8 @@ export function AdminVisitingCardsTab({
                     <p className="mt-3 text-xs leading-relaxed text-ink-secondary">
                       Template: {card.template_id || 'executive-navy'} · Theme: {card.color_theme || 'navy-gold'} ·
                       Photo: {card.photo_url ? 'uploaded' : 'not uploaded'} · Logo: {card.logo_url ? 'custom' : 'Eagle default'} ·
-                      Front: {card.front_image_url ? 'uploaded image' : 'generated design'} ·
-                      Back: {card.back_image_url ? 'uploaded image' : 'generated design'}
+                      Front: {card.front_image_url ? 'uploaded image' : card.back_image_url ? 'placeholder (not uploaded)' : 'generated brand design'} ·
+                      Back: {card.back_image_url ? 'uploaded image' : card.front_image_url ? 'placeholder (not uploaded)' : 'generated contact design'}
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button
