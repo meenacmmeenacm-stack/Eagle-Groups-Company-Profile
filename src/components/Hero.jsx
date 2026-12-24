@@ -121,7 +121,7 @@ export function Hero() {
             supplies, facility, and technology businesses at a glance. */}
         <motion.div
           {...fadeUp(0.42)}
-          className="relative mx-auto w-full max-w-2xl lg:col-span-6 lg:max-w-none"
+          className="relative mx-auto mt-3 w-full max-w-2xl lg:col-span-6 lg:mt-8 lg:max-w-none"
           aria-label="Eagle Group companies"
         >
           <div className="relative rounded-[2rem] border border-gold-500/25 bg-white/5 p-3 shadow-2xl shadow-navy-950/20 backdrop-blur-[2px] sm:p-4">
