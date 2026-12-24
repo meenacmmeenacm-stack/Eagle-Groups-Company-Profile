@@ -32,6 +32,13 @@ export function Hero() {
     },
   ];
 
+  const heroStats = [
+    { value: '2018', label: 'Established' },
+    { value: '4', label: 'Branches' },
+    { value: '100+', label: 'Clients' },
+    { value: '8+', label: 'States Served' },
+  ];
+
   return (
     <section
       id="home"
@@ -61,7 +68,7 @@ export function Hero() {
       {/* Subtle animated wing line accent */}
       <HeroWingBackground />
 
-      <div className="relative z-10 mx-auto grid w-full max-w-[1440px] items-center gap-12 px-4 pb-16 pt-8 sm:px-6 sm:pb-20 sm:pt-10 lg:grid-cols-12 lg:gap-10 lg:pb-20 lg:pt-12 xl:px-10 xl:pb-24 xl:pt-14">
+      <div className="relative z-10 mx-auto grid w-full max-w-[1440px] items-start gap-x-12 gap-y-10 px-4 pb-12 pt-4 sm:px-6 sm:pb-14 sm:pt-6 lg:grid-cols-12 lg:gap-x-10 lg:pb-16 lg:pt-8 xl:px-10 xl:pb-20 xl:pt-10">
         <div className="max-w-3xl lg:col-span-6">
           <motion.div {...fadeUp(0.06)} className="mb-6 inline-flex items-center gap-3">
             <span className="h-[2px] w-10 bg-gold-500" aria-hidden="true" />
@@ -137,9 +144,28 @@ export function Hero() {
               ))}
             </div>
           </div>
-          <p className="relative mt-6 text-center text-sm font-medium text-slate-200">
+          <p className="relative mt-4 text-center text-sm font-medium text-slate-200">
             Three specialized companies, working together under one trusted group.
           </p>
+        </motion.div>
+
+        <motion.div
+          {...fadeUp(0.72)}
+          className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-12 lg:grid-cols-4"
+          aria-label="Eagle Groups achievements"
+        >
+          {heroStats.map((stat, index) => (
+            <motion.div
+              key={stat.label}
+              {...fadeUp(0.78 + index * 0.08)}
+              className="rounded-[1.6rem] border border-blue-100 bg-white px-4 py-5 text-center shadow-xl shadow-navy-950/20 sm:py-6"
+            >
+              <p className="font-display text-4xl font-extrabold leading-none tracking-tight text-blue-700 sm:text-5xl">
+                {stat.value}
+              </p>
+              <p className="mt-2.5 text-sm font-bold text-navy-900 sm:text-base">{stat.label}</p>
+            </motion.div>
+          ))}
         </motion.div>
       </div>
     </section>
