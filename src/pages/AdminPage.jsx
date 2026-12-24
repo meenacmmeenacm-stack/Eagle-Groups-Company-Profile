@@ -379,7 +379,7 @@ export function AdminPage() {
       // into a failed upload or cause uploaded files to be deleted.
     }
     showToast('success', successMsg);
-    return true;
+    return result?.data ?? true;
   };
 
   if (authChecking) {
@@ -899,12 +899,17 @@ export function AdminPage() {
               brochures={brochures}
               onSaveBrochure={(payload) =>
                 runMutation(
-                  () => supabase.from('brochures').insert([payload]),
+                  () => supabase.from('brochures').insert([payload]).select('*').single(),
                   'Brochure uploaded.',
                   'Uploaded brochure',
                   'brochures',
                   '',
                   payload.title
+                )
+              }
+              onBrochureSaved={(saved) =>
+                setBrochures((prev) =>
+                  prev.some((item) => item.id === saved.id) ? prev : [saved, ...prev]
                 )
               }
               onToggleBrochure={(b) =>
@@ -918,8 +923,7 @@ export function AdminPage() {
                 )
               }
               onDeleteBrochure={async (b) => {
-                await supabase.storage.from('site-media').remove([b.file_path]);
-                await runMutation(
+                const deleted = await runMutation(
                   () => supabase.from('brochures').delete().eq('id', b.id),
                   'Brochure deleted.',
                   'Deleted brochure',
@@ -927,6 +931,9 @@ export function AdminPage() {
                   b.id,
                   b.title
                 );
+                if (deleted) {
+                  await supabase.storage.from('site-media').remove([b.file_path]);
+                }
               }}
               onNotify={showToast}
             />

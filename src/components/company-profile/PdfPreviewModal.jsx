@@ -107,6 +107,7 @@ export function PdfPreviewModal({ resource, onClose, returnFocusRef }) {
 
             <div className="min-h-0 flex-1 bg-slate-200">
               <iframe
+                onLoad={() => closeButtonRef.current?.focus()}
                 src={resource.previewPath}
                 title={`${resource.title} PDF preview`}
                 className="h-full w-full border-0 bg-white"

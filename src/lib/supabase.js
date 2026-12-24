@@ -21,6 +21,7 @@ const supabasePublishableKey =
     : DEFAULT_SUPABASE_PUBLISHABLE_KEY;
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabasePublishableKey);
+export { supabaseUrl, supabasePublishableKey };
 
 /**
  * Browser Supabase client using ONLY the public publishable/anon key.

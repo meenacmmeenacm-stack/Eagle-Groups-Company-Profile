@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, FileDown, Info } from 'lucide-react';
 import { companyProfileResourceSections } from '../data/companyProfileResources';
@@ -7,8 +7,24 @@ import { PageTransition } from '../components/PageTransition';
 import { Reveal } from '../components/Reveal';
 import { ResourceCard } from '../components/company-profile/ResourceCard';
 import { PdfPreviewModal } from '../components/company-profile/PdfPreviewModal';
+import { useSiteData } from '../context/SiteDataContext';
+import { siteContent } from '../data/siteContent';
+import { supabase } from '../lib/supabase';
+
+const COMPANY_LABELS = {
+  'eagle-groups': 'Eagle Groups',
+  ...Object.fromEntries(siteContent.companies.map((company) => [company.slug, company.name])),
+};
+
+function formatBytes(bytes = 0) {
+  if (!bytes) return 'File size not available';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 async function fileExists(path) {
+  if (/^https?:\/\//i.test(path)) return true;
   try {
     const response = await fetch(path, { method: 'HEAD', cache: 'no-store' });
     if (!response.ok) return false;
@@ -21,6 +37,30 @@ async function fileExists(path) {
 }
 
 export function CompanyProfileDownloadPage() {
+  const { brochures } = useSiteData();
+  const resourceSections = useMemo(() => {
+    const uploadedBrochures = (brochures || []).map((brochure) => ({
+      id: `brochure-${brochure.id}`,
+      brochureId: brochure.id,
+      title: brochure.title,
+      description: `${COMPANY_LABELS[brochure.company_slug] || brochure.company_slug} brochure uploaded from the Eagle Groups admin panel.`,
+      fileType: 'PDF',
+      fileSize: formatBytes(brochure.file_size_bytes),
+      previewPath: brochure.public_url,
+      downloadPath: brochure.public_url,
+      downloadFilename: `${brochure.title.replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '') || 'Eagle-Groups-Brochure'}.pdf`,
+      thumbnail: '/downloads/thumbnails/corporate-brochure-placeholder.svg',
+      thumbnailAlt: `${brochure.title} PDF brochure`,
+      isAvailable: Boolean(brochure.public_url),
+    }));
+
+    return companyProfileResourceSections.map((section) =>
+      section.id === 'corporate-brochure' && uploadedBrochures.length > 0
+        ? { ...section, resources: uploadedBrochures }
+        : section
+    );
+  }, [brochures]);
+
   const [previewResource, setPreviewResource] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [busyAction, setBusyAction] = useState('');
@@ -69,8 +109,13 @@ export function CompanyProfileDownloadPage() {
         return;
       }
 
+      if (resource.brochureId) {
+        supabase.rpc('increment_brochure_download', { target_id: resource.brochureId }).then(() => {});
+      }
       const link = document.createElement('a');
-      link.href = resource.downloadPath;
+      link.href = resource.brochureId
+        ? `${resource.downloadPath}?download=${encodeURIComponent(resource.downloadFilename)}`
+        : resource.downloadPath;
       link.download = resource.downloadFilename || '';
       document.body.appendChild(link);
       link.click();
@@ -135,7 +180,7 @@ export function CompanyProfileDownloadPage() {
           )}
 
           <div className="space-y-16">
-            {companyProfileResourceSections.map((section) => (
+            {resourceSections.map((section) => (
               <section key={section.id} aria-labelledby={`${section.id}-heading`}>
                 <Reveal>
                   <div className="flex items-center gap-3">

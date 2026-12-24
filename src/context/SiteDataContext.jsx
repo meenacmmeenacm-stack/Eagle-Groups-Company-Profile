@@ -28,6 +28,7 @@ export function SiteDataProvider({ children }) {
   const [homeContent, setHomeContent] = useState(DEFAULT_HOME_CONTENT);
   const [dbServices, setDbServices] = useState(null);
   const [dbReferences, setDbReferences] = useState(null);
+  const [brochures, setBrochures] = useState([]);
   const [loading, setLoading] = useState(isSupabaseConfigured);
 
   const fetchPublicSiteData = useCallback(async () => {
@@ -38,7 +39,7 @@ export function SiteDataProvider({ children }) {
 
     setLoading(true);
     try {
-      const [settingsRes, homeRes, servicesRes, refsRes] = await Promise.all([
+      const [settingsRes, homeRes, servicesRes, refsRes, brochuresRes] = await Promise.all([
         supabase
           .from('site_settings')
           .select('address, email, phone, whatsapp_number, hours')
@@ -61,6 +62,11 @@ export function SiteDataProvider({ children }) {
           .eq('is_published', true)
           .order('sort_order', { ascending: true })
           .order('created_at', { ascending: true }),
+        supabase
+          .from('brochures')
+          .select('id, title, company_slug, file_path, public_url, file_size_bytes, download_count, is_published, created_at')
+          .eq('is_published', true)
+          .order('created_at', { ascending: false }),
       ]);
 
       if (!settingsRes.error && settingsRes.data) {
@@ -93,6 +99,10 @@ export function SiteDataProvider({ children }) {
 
       if (!refsRes.error && Array.isArray(refsRes.data)) {
         setDbReferences(refsRes.data);
+      }
+
+      if (!brochuresRes.error && Array.isArray(brochuresRes.data)) {
+        setBrochures(brochuresRes.data);
       }
     } catch (error) {
       console.warn('Unable to load live Supabase data; using default content.', error);
@@ -155,12 +165,13 @@ export function SiteDataProvider({ children }) {
       homeContent,
       defaultHomeContent: DEFAULT_HOME_CONTENT,
       companies,
+      brochures,
       homeProjects,
       loading,
       isSupabaseConfigured,
       refreshSiteData: fetchPublicSiteData,
     }),
-    [settings, homeContent, companies, homeProjects, loading, fetchPublicSiteData]
+    [settings, homeContent, companies, brochures, homeProjects, loading, fetchPublicSiteData]
   );
 
   return <SiteDataContext.Provider value={value}>{children}</SiteDataContext.Provider>;
