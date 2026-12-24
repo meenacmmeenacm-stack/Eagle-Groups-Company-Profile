@@ -505,7 +505,7 @@ export function AdminVisitingCardsTab({
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!form.manager_name.trim()) return failSubmit('Enter the manager name before uploading.');
+    if (!form.manager_name.trim()) return failSubmit('Enter the employee name before publishing.');
     if (!form.designation.trim()) return failSubmit('Enter the designation before uploading.');
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       return failSubmit('Enter a valid email address or leave the email field empty.');
@@ -644,7 +644,7 @@ export function AdminVisitingCardsTab({
             <div className="inline-flex items-center gap-2 rounded-full border border-gold-500/40 bg-gold-500/10 px-3 py-1.5 text-[0.68rem] font-bold uppercase tracking-[0.16em] text-gold-300">
               <BookOpenCheck className="h-4 w-4" /> Admin upload guide — visible only in Admin Panel
             </div>
-            <h2 className="mt-4 font-display text-2xl font-bold">3D Manager Visiting Cards</h2>
+            <h2 className="mt-4 font-display text-2xl font-bold">3D Employee Visiting Cards</h2>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-300">
               Design each card in the Admin Panel: custom logo and company title, employee photo,
               employee ID, address, predefined template, predefined or custom gradient colors, clean
@@ -713,7 +713,7 @@ export function AdminVisitingCardsTab({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="font-display text-lg font-bold text-navy-900">
-                {editing ? `Edit ${editing.manager_name}` : 'Add Manager Visiting Card'}
+                {editing ? `Edit ${editing.manager_name}` : 'Add Employee Visiting Card'}
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
                 Published cards appear automatically on the home page and the selected company page.
@@ -768,7 +768,7 @@ export function AdminVisitingCardsTab({
               <p className="mt-1 text-[0.68rem] text-ink-secondary">Shown under the company title.</p>
             </div>
             <div>
-              <label className="text-xs font-bold text-navy-900">Manager name *</label>
+              <label className="text-xs font-bold text-navy-900">Employee name *</label>
               <input
                 value={form.manager_name}
                 onChange={(event) => updateForm('manager_name', event.target.value)}
@@ -840,7 +840,7 @@ export function AdminVisitingCardsTab({
                 type="email"
                 value={form.email}
                 onChange={(event) => updateForm('email', event.target.value)}
-                placeholder="manager@eaglevisiontech.in"
+                placeholder="employee@eaglevisiontech.in"
                 className={inputClass}
               />
             </div>
@@ -1235,7 +1235,7 @@ export function AdminVisitingCardsTab({
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search manager…"
+                placeholder="Search employee…"
                 className="w-full rounded-lg border border-slate-300 py-2.5 pl-9 pr-3 text-sm text-navy-900 sm:w-56"
               />
             </label>
@@ -1259,8 +1259,8 @@ export function AdminVisitingCardsTab({
             <ImageUp className="mx-auto h-10 w-10 text-gold-600" />
             <p className="mt-3 font-semibold text-navy-900">No visiting cards found.</p>
             <p className="mx-auto mt-1 max-w-xl text-sm leading-relaxed text-ink-secondary">
-              Add the first manager card using the form above — uploaded images are optional because the entered data can generate the 3D card. After publishing,
-              it will appear in the 3D Manager Visiting Cards gallery on the home page and the selected company page.
+              Add the first employee card using the form above — uploaded images are optional because the entered data can generate the 3D card. After publishing,
+              it will appear in the 3D Employee Visiting Cards gallery on the home page and the selected company page.
             </p>
           </div>
         ) : (

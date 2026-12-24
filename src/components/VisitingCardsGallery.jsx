@@ -263,8 +263,8 @@ export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Gr
   const heading = useMemo(
     () =>
       !companySlug || companySlug === 'eagle-vision-tech'
-        ? 'Manager Visiting Cards'
-        : 'Team Visiting Cards',
+        ? 'Employee Visiting Cards'
+        : 'Employee Visiting Cards',
     [companySlug]
   );
   const previewCompanyName =
