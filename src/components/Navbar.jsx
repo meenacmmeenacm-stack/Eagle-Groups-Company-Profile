@@ -193,7 +193,7 @@ export function Navbar() {
                         ['/company-profile-download', 'Company Profile', 'Profile, brochure, and presentations'],
                         ['/visiting-cards', 'Visiting Cards', 'Employee Front and Back cards'],
                       ].map(([to, label, description]) => (
-                        <Link key={to} to={to} role="menuitem" onClick={() => setResourcesMenuOpen(false)} className="block rounded-lg px-4 py-3 text-slate-200 transition-colors hover:bg-white/8 hover:text-white">
+                        <Link key={to} to={to} role="menuitem" onClick={() => setResourcesMenuOpen(false)} className={`block rounded-lg px-4 py-3 transition-colors hover:bg-white/8 hover:text-white ${pathname === to ? 'bg-gold-500/15 text-gold-300 ring-1 ring-gold-500/40' : 'text-slate-200'}`}>
                           <p className="font-display text-sm font-semibold">{label}</p>
                           <p className="mt-0.5 text-xs text-slate-400">{description}</p>
                         </Link>
@@ -257,7 +257,7 @@ export function Navbar() {
               <div className="flex flex-col divide-y divide-white/10">
                 <Link to="/" className="py-3.5 text-base font-medium text-white">Home</Link>
                 <Link to="/about" className="py-3.5 text-base font-medium text-white">About Us</Link>
-                <Link to="/brochures" className="py-3.5 text-base font-medium text-white">Brochures</Link>
+                <Link to="/brochures" aria-current={pathname === '/brochures' ? 'page' : undefined} className={`py-3.5 text-base font-medium ${pathname === '/brochures' ? 'text-gold-400' : 'text-white'}`}>Brochures</Link>
                 <Link to="/company-profile-download" className="py-3.5 text-base font-medium text-white">Company Profile</Link>
                 <Link to="/visiting-cards" className="py-3.5 text-base font-medium text-white">Visiting Cards</Link>
                 <Link to="/#companies" className="py-3.5 text-base font-medium text-white">Our Companies</Link>
