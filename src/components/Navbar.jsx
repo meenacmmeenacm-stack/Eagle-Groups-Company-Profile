@@ -10,7 +10,9 @@ export function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [companiesMenuOpen, setCompaniesMenuOpen] = useState(false);
+  const [resourcesMenuOpen, setResourcesMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
+  const resourcesDropdownRef = useRef(null);
   const shouldReduceMotion = useReducedMotion();
 
   const isHome = pathname === '/';
@@ -25,6 +27,7 @@ export function Navbar() {
   useEffect(() => {
     setMobileOpen(false);
     setCompaniesMenuOpen(false);
+    setResourcesMenuOpen(false);
   }, [pathname, hash]);
 
   useEffect(() => {
@@ -32,11 +35,15 @@ export function Navbar() {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setCompaniesMenuOpen(false);
       }
+      if (resourcesDropdownRef.current && !resourcesDropdownRef.current.contains(event.target)) {
+        setResourcesMenuOpen(false);
+      }
     };
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         setMobileOpen(false);
         setCompaniesMenuOpen(false);
+        setResourcesMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -162,13 +169,39 @@ export function Navbar() {
               </AnimatePresence>
             </li>
 
-            <li>
-              <Link
-                to="/company-profile-download"
-                className={navLinkClass(pathname === '/company-profile-download')}
+            <li
+              ref={resourcesDropdownRef}
+              className="relative"
+              onMouseEnter={() => setResourcesMenuOpen(true)}
+              onMouseLeave={() => setResourcesMenuOpen(false)}
+            >
+              <button
+                type="button"
+                onClick={() => setResourcesMenuOpen((value) => !value)}
+                aria-expanded={resourcesMenuOpen}
+                className={`${navLinkClass(['/company-profile-download', '/brochures', '/visiting-cards'].includes(pathname))} inline-flex items-center gap-1`}
               >
-                Company Profile
-              </Link>
+                <span>Resources</span>
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${resourcesMenuOpen ? 'rotate-180 text-gold-400' : ''}`} aria-hidden="true" />
+              </button>
+              <AnimatePresence>
+                {resourcesMenuOpen && (
+                  <motion.div role="menu" initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }} transition={{ duration: shouldReduceMotion ? 0 : 0.18 }} className="absolute left-0 top-full w-72 pt-3">
+                    <div className="overflow-hidden rounded-xl border border-white/10 bg-navy-950/98 p-2 shadow-2xl">
+                      {[
+                        ['/brochures', 'Brochures', 'Company profile and corporate documents'],
+                        ['/company-profile-download', 'Company Profile', 'Profile, brochure, and presentations'],
+                        ['/visiting-cards', 'Visiting Cards', 'Employee Front and Back cards'],
+                      ].map(([to, label, description]) => (
+                        <Link key={to} to={to} role="menuitem" onClick={() => setResourcesMenuOpen(false)} className="block rounded-lg px-4 py-3 text-slate-200 transition-colors hover:bg-white/8 hover:text-white">
+                          <p className="font-display text-sm font-semibold">{label}</p>
+                          <p className="mt-0.5 text-xs text-slate-400">{description}</p>
+                        </Link>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </li>
             <li>
               <Link
@@ -224,7 +257,9 @@ export function Navbar() {
               <div className="flex flex-col divide-y divide-white/10">
                 <Link to="/" className="py-3.5 text-base font-medium text-white">Home</Link>
                 <Link to="/about" className="py-3.5 text-base font-medium text-white">About Us</Link>
+                <Link to="/brochures" className="py-3.5 text-base font-medium text-white">Brochures</Link>
                 <Link to="/company-profile-download" className="py-3.5 text-base font-medium text-white">Company Profile</Link>
+                <Link to="/visiting-cards" className="py-3.5 text-base font-medium text-white">Visiting Cards</Link>
                 <Link to="/#companies" className="py-3.5 text-base font-medium text-white">Our Companies</Link>
                 <Link to="/#why-choose-us" className="py-3.5 text-base font-medium text-white">Why Choose Us</Link>
                 <Link to="/#contact" className="py-3.5 text-base font-medium text-white">Contact Us</Link>

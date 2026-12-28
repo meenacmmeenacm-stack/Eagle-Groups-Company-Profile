@@ -19,6 +19,8 @@ export function Footer() {
     { label: 'Home', to: '/' },
     { label: 'About Us', to: '/about' },
     { label: 'Our Companies', to: '/#companies' },
+    { label: 'Brochures', to: '/brochures' },
+    { label: 'Visiting Cards', to: '/visiting-cards' },
     { label: 'Why Choose Us', to: '/#why-choose-us' },
     { label: 'Contact Us', to: '/#contact' },
   ];

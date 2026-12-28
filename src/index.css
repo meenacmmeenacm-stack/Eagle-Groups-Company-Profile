@@ -87,3 +87,27 @@
     transition-duration: 1ms !important;
   }
 }
+
+/* Cinematic corporate pages */
+.cinematic-light-sweep {
+  animation: cinematic-sweep 9s ease-in-out infinite alternate;
+}
+@keyframes cinematic-sweep {
+  from { transform: translateX(0) rotate(12deg); opacity: .45; }
+  to { transform: translateX(180%) rotate(12deg); opacity: .9; }
+}
+.cinematic-card-shine { position: relative; }
+.cinematic-card-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 25%, rgba(255,255,255,.22) 48%, transparent 68%);
+  transform: translateX(-130%);
+  transition: transform .8s cubic-bezier(.22,1,.36,1);
+}
+.cinematic-card-shine:hover::after { transform: translateX(130%); }
+@media (prefers-reduced-motion: reduce) {
+  .cinematic-light-sweep { animation: none; }
+  .cinematic-card-shine::after { transition: none; }
+}

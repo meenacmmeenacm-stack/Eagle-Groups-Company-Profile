@@ -190,8 +190,9 @@ function PreviewModal({ card, companyName, onClose }) {
   );
 }
 
-export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Groups' }) {
-  const [cards, setCards] = useState([]);
+export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Groups', providedCards = null, showHeading = true, emptyMessage = '' }) {
+  const [loadedCards, setLoadedCards] = useState([]);
+  const cards = providedCards ?? loadedCards;
   const [previewCard, setPreviewCard] = useState(null);
 
   useEffect(() => {
@@ -205,13 +206,13 @@ export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Gr
         .order('created_at', { ascending: true });
       if (companySlug) query = query.eq('company_slug', companySlug);
       const { data, error } = await query;
-      if (!cancelled && !error) setCards(data || []);
+      if (!cancelled && !error) setLoadedCards(data || []);
     }
-    loadCards();
+    if (!providedCards) loadCards();
     return () => {
       cancelled = true;
     };
-  }, [companySlug]);
+  }, [companySlug, providedCards]);
 
   const heading = useMemo(
     () =>
@@ -224,7 +225,14 @@ export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Gr
     siteContent.companies.find((company) => company.slug === previewCard?.company_slug)?.name ||
     companyName;
 
-  if (cards.length === 0) return null;
+  if (cards.length === 0) {
+    if (!emptyMessage) return null;
+    return (
+      <section id="visiting-cards" className="bg-navy-950 px-6 py-20 text-center text-white">
+        <p className="mx-auto max-w-xl text-slate-300">{emptyMessage}</p>
+      </section>
+    );
+  }
 
   return (
     <section id="visiting-cards" className="relative overflow-hidden bg-navy-950 py-20 text-white lg:py-24">
@@ -233,6 +241,7 @@ export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Gr
       <div className="pointer-events-none absolute -right-32 bottom-0 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
 
       <div className="relative z-10 mx-auto max-w-7xl px-6 lg:px-10">
+        {showHeading && (
         <Reveal className="mx-auto max-w-3xl text-center">
           <div className="mb-3 flex items-center justify-center gap-3">
             <span className="h-px w-8 bg-gold-500" aria-hidden="true" />
@@ -247,8 +256,9 @@ export function VisitingCardsGallery({ companySlug = '', companyName = 'Eagle Gr
             together or download a sheet containing both correct sides.
           </p>
         </Reveal>
+        )}
 
-        <div className="mx-auto mt-14 grid max-w-6xl grid-cols-1 gap-y-16"        >
+        <div className={`mx-auto grid max-w-6xl grid-cols-1 gap-y-16 ${showHeading ? 'mt-14' : ''}`}>
           {cards.map((card, index) => {
             const downloadName = safeFilename(card, 'original');
             const cardCompanyName =

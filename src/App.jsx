@@ -10,6 +10,7 @@ import { AboutPage } from './pages/AboutPage';
 import { LegalPage } from './pages/LegalPage';
 import { CompanyServicePage } from './pages/CompanyServicePage';
 import { CompanyProfileDownloadPage } from './pages/CompanyProfileDownloadPage';
+import { VisitingCardsPage } from './pages/VisitingCardsPage';
 import { AdminPage } from './pages/AdminPage';
 
 function AppRoutes() {
@@ -36,6 +37,8 @@ function AppRoutes() {
             <Route path="/" element={<HomePage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/company-profile-download" element={<CompanyProfileDownloadPage />} />
+            <Route path="/brochures" element={<CompanyProfileDownloadPage />} />
+            <Route path="/visiting-cards" element={<VisitingCardsPage />} />
             <Route path="/privacy-policy" element={<LegalPage type="privacy" />} />
             <Route path="/terms-and-conditions" element={<LegalPage type="terms" />} />
             {siteContent.companies.map((company) => (
