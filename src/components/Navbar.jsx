@@ -293,7 +293,7 @@ export function Navbar() {
             transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
             className="max-h-[calc(100svh-5.5rem)] overflow-y-auto border-t border-slate-200 bg-white/98 backdrop-blur-md xl:hidden"
           >
-            <div className="mx-auto w-full max-w-[1440px] px-4 pb-8 pt-4 sm:px-6 xl:px-10">
+            <div className="mx-auto w-full max-w-[1480px] px-4 pb-8 pt-4 sm:px-5 xl:px-5 2xl:px-10">
               <div className="flex flex-col divide-y divide-slate-200">
                 <Link to="/" className="py-3.5 text-base font-medium text-navy-900">Home</Link>
                 <Link to="/about" className="py-3.5 text-base font-medium text-navy-900">About Us</Link>

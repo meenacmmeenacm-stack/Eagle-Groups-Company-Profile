@@ -246,7 +246,7 @@ export function About() {
       id="about"
       ref={sectionRef}
       aria-labelledby="company-profile-heading"
-      className="relative overflow-x-clip bg-white py-20 text-navy-900 lg:py-28"
+      className="relative overflow-x-clip bg-white py-20 text-navy-900 lg:py-24"
     >
       {/* Top animated gold hairline */}
       <div

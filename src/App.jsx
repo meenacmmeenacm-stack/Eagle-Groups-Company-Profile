@@ -64,7 +64,7 @@ function AppRoutes() {
   const isAdminRoute = location.pathname.startsWith('/admin');
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#050911] text-ink-primary">
+    <div className="flex min-h-screen flex-col bg-white text-ink-primary">
       {!isAdminRoute && (
         <>
           <a

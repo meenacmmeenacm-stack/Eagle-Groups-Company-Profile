@@ -20,7 +20,7 @@ import { useSiteData } from '../context/SiteDataContext';
 import { supabase } from '../lib/supabase';
 import { gsap } from '../lib/gsap';
 import { VisitingCardFace, VisitingCardPair } from './VisitingCard3D';
-import { downloadVisitingCardSheet } from '../lib/visitingCardDownload';
+import { downloadVisitingCardSheet, downloadVisitingCardSide } from '../lib/visitingCardDownload';
 
 function downloadHref(url, filename) {
   if (!url) return '#';
@@ -240,6 +240,36 @@ function PreviewModal({ card, companyName, onClose }) {
                 className="inline-flex items-center gap-2 rounded-full border border-line-subtle bg-white px-3.5 py-2 text-xs font-bold text-navy-900 hover:border-gold-500"
               >
                 <Maximize2 className="h-4 w-4" /> Fullscreen
+              </button>
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={async () => {
+                  setDownloading(true);
+                  try {
+                    await downloadVisitingCardSide(card, companyName, 'front');
+                  } finally {
+                    setDownloading(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-line-subtle bg-white px-3.5 py-2 text-xs font-bold text-navy-900 hover:border-gold-500 disabled:opacity-60"
+              >
+                <Download className="h-3.5 w-3.5" /> Front PNG
+              </button>
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={async () => {
+                  setDownloading(true);
+                  try {
+                    await downloadVisitingCardSide(card, companyName, 'back');
+                  } finally {
+                    setDownloading(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-line-subtle bg-white px-3.5 py-2 text-xs font-bold text-navy-900 hover:border-gold-500 disabled:opacity-60"
+              >
+                <Download className="h-3.5 w-3.5" /> Back PNG
               </button>
               <button
                 type="button"
@@ -528,9 +558,12 @@ export function VisitingCardsGallery({
         setShareStatus(`Downloading “${filename}”`);
       } else {
         await downloadVisitingCardSheet(activeCard, activeCompanyName);
-        setShareStatus('Downloaded Front & Back visiting card sheet.');
+        setShareStatus('Downloaded high-resolution Front & Back PNG sheet.');
       }
       window.setTimeout(() => setShareStatus(''), 3500);
+    } catch (err) {
+      console.error('[Visiting Card Download Error]', err);
+      setShareStatus('Unable to export visiting card image. Please try again.');
     } finally {
       setDownloading(false);
     }

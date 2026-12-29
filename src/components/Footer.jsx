@@ -22,13 +22,13 @@ export function Footer() {
 
   const quickLinks = [
     { label: 'Home', to: '/' },
-    { label: 'About Us', to: '/#about' },
+    { label: 'About Us', to: '/about' },
     { label: 'Our Companies', to: '/#companies' },
-    { label: 'Brochures', to: '/brochures' },
+    { label: 'Brochure', to: '/company-profile-download' },
+    { label: '3D Company Profile', to: '/3d-company-profile' },
     { label: 'Visiting Cards', to: '/visiting-cards' },
     { label: 'Why Choose Us', to: '/#why-choose-us' },
-    { label: 'Company Profile', to: '/company-profile-download' },
-    { label: 'Company Presentations', to: '/company-presentations' },
+    { label: 'Escalation Matrix', to: '/escalation-matrix' },
     { label: 'Contact', to: '/#contact' },
   ];
 
