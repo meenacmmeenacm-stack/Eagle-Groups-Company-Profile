@@ -29,6 +29,8 @@ export function SiteDataProvider({ children }) {
   const [dbServices, setDbServices] = useState(null);
   const [dbReferences, setDbReferences] = useState(null);
   const [brochures, setBrochures] = useState([]);
+  const [brochuresError, setBrochuresError] = useState('');
+  const [presentations, setPresentations] = useState([]);
   const [loading, setLoading] = useState(isSupabaseConfigured);
 
   const fetchPublicSiteData = useCallback(async () => {
@@ -39,10 +41,10 @@ export function SiteDataProvider({ children }) {
 
     setLoading(true);
     try {
-      const [settingsRes, homeRes, servicesRes, refsRes, brochuresRes] = await Promise.all([
+      const [settingsRes, homeRes, servicesRes, refsRes, brochuresRes, presentationsRes] = await Promise.all([
         supabase
           .from('site_settings')
-          .select('address, email, phone, whatsapp_number, hours')
+          .select('address, email, phone, whatsapp_number, hours, facebook_url, instagram_url, linkedin_url, youtube_url, footer_summary, copyright_text')
           .eq('id', 1)
           .maybeSingle(),
         supabase
@@ -64,9 +66,18 @@ export function SiteDataProvider({ children }) {
           .order('created_at', { ascending: true }),
         supabase
           .from('brochures')
-          .select('id, title, company_slug, file_path, public_url, file_size_bytes, download_count, is_published, created_at')
+          .select('*')
           .eq('is_published', true)
-          .order('created_at', { ascending: false }),
+          .order('is_featured', { ascending: false })
+          .order('sort_order', { ascending: true })
+          .order('updated_at', { ascending: false }),
+        supabase
+          .from('company_presentations')
+          .select('id, company_id, company_slug, company_name, company_logo_url, title, description, original_file_name, file_path, public_url, preview_pdf_path, preview_pdf_url, cover_image_path, cover_image_url, file_format, file_size_bytes, download_count, is_published, is_public, sort_order, created_at, updated_at')
+          .eq('is_published', true)
+          .eq('is_public', true)
+          .order('sort_order', { ascending: true })
+          .order('updated_at', { ascending: false }),
       ]);
 
       if (!settingsRes.error && settingsRes.data) {
@@ -79,7 +90,31 @@ export function SiteDataProvider({ children }) {
             settingsRes.data.phone?.replace(/\D/g, '') ||
             siteContent.defaultSettings.whatsappNumber,
           hours: settingsRes.data.hours || siteContent.defaultSettings.hours,
+          facebook_url: settingsRes.data.facebook_url || '',
+          instagram_url: settingsRes.data.instagram_url || '',
+          linkedin_url: settingsRes.data.linkedin_url || '',
+          youtube_url: settingsRes.data.youtube_url || '',
+          footer_summary: settingsRes.data.footer_summary || '',
+          copyright_text: settingsRes.data.copyright_text || '',
         });
+      } else if (settingsRes.error) {
+        const legacy = await supabase
+          .from('site_settings')
+          .select('address, email, phone, whatsapp_number, hours')
+          .eq('id', 1)
+          .maybeSingle();
+        if (!legacy.error && legacy.data) {
+          setSettings({
+            address: legacy.data.address || siteContent.defaultSettings.address,
+            email: legacy.data.email || siteContent.defaultSettings.email,
+            phone: legacy.data.phone || siteContent.defaultSettings.phone,
+            whatsappNumber:
+              legacy.data.whatsapp_number ||
+              legacy.data.phone?.replace(/\D/g, '') ||
+              siteContent.defaultSettings.whatsappNumber,
+            hours: legacy.data.hours || siteContent.defaultSettings.hours,
+          });
+        }
       }
 
       if (!homeRes.error && homeRes.data) {
@@ -103,6 +138,24 @@ export function SiteDataProvider({ children }) {
 
       if (!brochuresRes.error && Array.isArray(brochuresRes.data)) {
         setBrochures(brochuresRes.data);
+        setBrochuresError('');
+      } else if (brochuresRes.error) {
+        // Fallback for projects where Migration 012 columns aren't added yet
+        const fallback = await supabase
+          .from('brochures')
+          .select('id, title, company_slug, file_path, public_url, file_size_bytes, download_count, is_published, created_at, updated_at')
+          .eq('is_published', true)
+          .order('created_at', { ascending: false });
+        if (!fallback.error && Array.isArray(fallback.data)) {
+          setBrochures(fallback.data);
+          setBrochuresError('');
+        } else {
+          setBrochuresError(fallback.error?.message || brochuresRes.error.message || 'Unable to load brochures.');
+        }
+      }
+
+      if (!presentationsRes.error && Array.isArray(presentationsRes.data)) {
+        setPresentations(presentationsRes.data);
       }
     } catch (error) {
       console.warn('Unable to load live Supabase data; using default content.', error);
@@ -166,12 +219,14 @@ export function SiteDataProvider({ children }) {
       defaultHomeContent: DEFAULT_HOME_CONTENT,
       companies,
       brochures,
+      brochuresError,
+      presentations,
       homeProjects,
       loading,
       isSupabaseConfigured,
       refreshSiteData: fetchPublicSiteData,
     }),
-    [settings, homeContent, companies, brochures, homeProjects, loading, fetchPublicSiteData]
+    [settings, homeContent, companies, brochures, brochuresError, presentations, homeProjects, loading, fetchPublicSiteData]
   );
 
   return <SiteDataContext.Provider value={value}>{children}</SiteDataContext.Provider>;

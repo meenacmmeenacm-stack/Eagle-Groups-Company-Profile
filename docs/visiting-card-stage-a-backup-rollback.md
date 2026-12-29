@@ -187,6 +187,10 @@ Check that:
   unchanged.
 - `contact_items` contains references, not copied primary contact values.
 - No design element contains `text` or `value`.
+- `front_design.colors`, `front_design.shapes`, and `front_design.logo`
+  (and `back_design.photo` on the back) are JSON objects, not scalars.
+- Colour values inside `colors` are `#RRGGBB` hex strings and
+  `gradientAngle` is a number between 0 and 360.
 
 Negative tests in a transaction, followed by rollback, can confirm the trigger:
 
@@ -197,6 +201,16 @@ update public.visiting_cards
 set contact_items = '[{"id":"bad","type":"phone","source":"phone","value":"copied"}]'::jsonb
 where id = (select id from public.visiting_cards limit 1);
 -- Expected: error saying the referenced value must not be copied.
+
+update public.visiting_cards
+set front_design = '{"version":1,"templateId":"angled-gradient","colors":"navy"}'::jsonb
+where id = (select id from public.visiting_cards limit 1);
+-- Expected: error saying front_design.colors must be an object.
+
+update public.visiting_cards
+set front_design = '{"version":1,"templateId":"angled-gradient","colors":{"primary":"navy-blue"}}'::jsonb
+where id = (select id from public.visiting_cards limit 1);
+-- Expected: error saying the colour must be a #RRGGBB hex colour.
 
 rollback;
 ```

@@ -50,7 +50,7 @@ export const VISITING_CARD_CONTACT_ICONS = [
   'building',
 ];
 
-const TEMPLATE_IDS = [
+export const TEMPLATE_IDS = [
   'angled-gradient',
   'executive-navy',
   'clean-white',

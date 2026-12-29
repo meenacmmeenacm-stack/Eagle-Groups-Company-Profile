@@ -1,12 +1,22 @@
 import { useMemo, useState } from 'react';
 import { Copy, FileText, Film, Image as ImageIcon, Pencil, Search, Trash2, Upload, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import {
+  formatFileSize,
+  MAX_BROCHURE_PDF_BYTES,
+  MAX_BROCHURE_PDF_LABEL,
+  MAX_IMAGE_BYTES,
+  MAX_IMAGE_MB,
+  MAX_OTHER_PDF_BYTES,
+  MAX_OTHER_PDF_MB,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_MB,
+  SITE_MEDIA_BUCKET,
+} from '../../lib/uploadLimits';
 import { ConfirmDialog } from './ConfirmDialog';
 
-const BUCKET = 'site-media';
+const BUCKET = SITE_MEDIA_BUCKET;
 const FOLDERS = ['general', 'companies', 'banners', 'brochures', 'videos'];
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'video/mp4', 'video/webm'];
 
 function formatBytes(bytes = 0) {
@@ -55,13 +65,23 @@ export function AdminMediaTab({
       return;
     }
     const isImage = file.type.startsWith('image/');
+    const isVideo = file.type.startsWith('video/');
+    const isPdf = file.type === 'application/pdf';
     if (isImage && file.size > MAX_IMAGE_BYTES) {
-      onNotify('error', 'Images must be 5 MB or smaller.');
+      onNotify('error', `Images must be ${MAX_IMAGE_MB} MB or smaller (selected: ${formatFileSize(file.size)}).`);
       return;
     }
-    if (file.size > MAX_FILE_BYTES) {
-      onNotify('error', 'Files must be 15 MB or smaller.');
+    if (isVideo && file.size > MAX_VIDEO_BYTES) {
+      onNotify('error', `Videos must be ${MAX_VIDEO_MB} MB or smaller (selected: ${formatFileSize(file.size)}).`);
       return;
+    }
+    if (isPdf) {
+      const pdfLimit = folder === 'brochures' ? MAX_BROCHURE_PDF_BYTES : MAX_OTHER_PDF_BYTES;
+      const pdfLabel = folder === 'brochures' ? MAX_BROCHURE_PDF_LABEL : `${MAX_OTHER_PDF_MB} MB`;
+      if (file.size > pdfLimit) {
+        onNotify('error', `PDF files in /${folder} must be ${pdfLabel} or smaller (selected: ${formatFileSize(file.size)}).`);
+        return;
+      }
     }
 
     setUploading(true);
@@ -205,7 +225,7 @@ export function AdminMediaTab({
           </div>
         </div>
         <p className="mt-3 text-xs text-ink-secondary">
-          Supports JPG, PNG, WebP (max 5 MB), PDF, and MP4/WebM video (max 15 MB). Eagle Enterprises
+          Supports JPG/PNG/WebP (max {MAX_IMAGE_MB} MB), MP4/WebM video (max {MAX_VIDEO_MB} MB), brochure PDFs in <code className="font-mono">/brochures</code> (max {MAX_BROCHURE_PDF_LABEL}), and other PDFs (max {MAX_OTHER_PDF_MB} MB). Eagle Enterprises
           hero video: <span className="font-mono text-navy-900">{homeContent.enterprises_video_url}</span>
         </p>
       </section>

@@ -1,0 +1,515 @@
+/* Scoped styles exclusively for the Escalation Matrix page hero banner */
+.esc-hero-scope {
+  --esc-blue-light: #4a6482;
+  --esc-blue-mid: #324a66;
+  --esc-blue-deep: #1e324a;
+  --esc-gold: #d8b45a;
+  --esc-gold-light: #f3e2ae;
+  --esc-ice: #e7eef5;
+  --mx: 0;
+  --my: 0;
+
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(
+    128deg,
+    #0d1b2f 0%,
+    #142742 44%,
+    #1e3656 78%,
+    #11223a 100%
+  );
+  color: #ffffff;
+}
+
+/* Soft atmospheric dark-blue & champagne radial wash */
+.esc-hero-ambient {
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  background:
+    radial-gradient(54% 62% at 16% 24%, rgba(36, 63, 98, 0.56) 0%, rgba(36, 63, 98, 0) 70%),
+    radial-gradient(48% 54% at 78% 20%, rgba(216, 180, 90, 0.14) 0%, rgba(216, 180, 90, 0) 72%),
+    radial-gradient(46% 52% at 86% 78%, rgba(44, 74, 112, 0.44) 0%, rgba(44, 74, 112, 0) 72%),
+    radial-gradient(44% 48% at 50% 92%, rgba(9, 20, 36, 0.72) 0%, rgba(9, 20, 36, 0) 78%);
+  transform: translate3d(calc(var(--mx) * -8px), calc(var(--my) * -6px), 0);
+  will-change: transform;
+}
+
+/* Subtle architectural grid */
+.esc-hero-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(231, 238, 245, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(231, 238, 245, 0.05) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 90% 85% at 65% 48%, #000 0%, rgba(0, 0, 0, 0.45) 58%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 85% at 65% 48%, #000 0%, rgba(0, 0, 0, 0.45) 58%, transparent 100%);
+}
+
+/* Architectural glass office building photo blended into the slate-blue theme */
+.esc-hero-photo-wrap {
+  position: absolute;
+  inset: -4% -2% -4% 0;
+  pointer-events: none;
+  transform: translate3d(calc(var(--mx) * -14px), calc(var(--my) * -10px), 0);
+  will-change: transform;
+}
+
+.esc-hero-photo {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: right center;
+  opacity: 0.34;
+  mix-blend-mode: luminosity;
+  filter: saturate(0.35) brightness(0.84) contrast(1.12);
+  animation: esc-photo-breathe 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Atmospheric dark-blue tint layer */
+.esc-hero-blue-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      98deg,
+      rgba(10, 21, 38, 0.92) 0%,
+      rgba(19, 37, 63, 0.78) 44%,
+      rgba(28, 52, 84, 0.62) 76%,
+      rgba(14, 28, 48, 0.84) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(24, 46, 74, 0.38) 0%,
+      rgba(13, 27, 47, 0.32) 55%,
+      rgba(9, 20, 36, 0.82) 100%
+    );
+}
+
+@keyframes esc-photo-breathe {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+
+  100% {
+    transform: scale(1.055) translate3d(-1%, -1.2%, 0);
+  }
+}
+
+/* Soft light-blue & champagne reflection sweep */
+.esc-hero-sheen {
+  position: absolute;
+  inset: -30% -20%;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 34%,
+    rgba(215, 230, 245, 0.14) 45%,
+    rgba(216, 180, 90, 0.1) 50%,
+    rgba(255, 255, 255, 0.1) 56%,
+    transparent 68%
+  );
+  animation: esc-sheen-sweep 15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes esc-sheen-sweep {
+  0% {
+    transform: translate3d(-28%, -4%, 0);
+    opacity: 0;
+  }
+
+  20% {
+    opacity: 0.9;
+  }
+
+  60% {
+    opacity: 0.5;
+  }
+
+  100% {
+    transform: translate3d(34%, 4%, 0);
+    opacity: 0;
+  }
+}
+
+/* Subtle translucent 3D glass prism planes for depth (never opaque or boxy) */
+.esc-tower-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  perspective: 1400px;
+  perspective-origin: 78% 44%;
+  transform: translate3d(calc(var(--mx) * 18px), calc(var(--my) * 12px), 0);
+  will-change: transform;
+}
+
+.esc-tower {
+  position: absolute;
+  bottom: -18px;
+  transform-style: preserve-3d;
+  border-radius: 4px 4px 0 0;
+  will-change: transform;
+}
+
+.esc-tower-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid rgba(231, 238, 245, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 24px 60px rgba(10, 20, 36, 0.28);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+/* Crisp glass curtain-wall lines */
+.esc-tower-face::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(231, 238, 245, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(231, 238, 245, 0.07) 1px, transparent 1px);
+  background-size: 22px 28px;
+}
+
+/* Soft glass reflection glint */
+.esc-tower-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(130, 165, 200, 0.04) 40%,
+    rgba(216, 180, 90, 0.08) 68%,
+    rgba(231, 238, 245, 0.12) 100%
+  );
+  animation: esc-glass-glint 9s ease-in-out infinite alternate;
+}
+
+@keyframes esc-glass-glint {
+  0% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+.esc-tower-front {
+  background: linear-gradient(
+    170deg,
+    rgba(52, 82, 118, 0.26) 0%,
+    rgba(22, 42, 68, 0.28) 58%,
+    rgba(11, 24, 42, 0.36) 100%
+  );
+}
+
+.esc-tower-side {
+  width: 44px;
+  left: auto;
+  right: -44px;
+  transform-origin: left center;
+  transform: rotateY(72deg);
+  background: linear-gradient(
+    180deg,
+    rgba(64, 96, 134, 0.22) 0%,
+    rgba(19, 36, 58, 0.32) 65%,
+    rgba(216, 180, 90, 0.16) 100%
+  );
+  border-color: rgba(216, 180, 90, 0.3);
+}
+
+.esc-tower-cap {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.4), rgba(216, 180, 90, 0.85), rgba(255, 255, 255, 0.3));
+  box-shadow: 0 0 16px rgba(216, 180, 90, 0.45);
+}
+
+.esc-tower--1 {
+  right: 3.5%;
+  width: 108px;
+  height: 82%;
+  transform: rotateY(-18deg) rotateX(2deg) translateZ(0px);
+  animation: esc-tower-float-1 14s ease-in-out infinite;
+}
+
+.esc-tower--2 {
+  right: 13%;
+  width: 90px;
+  height: 62%;
+  transform: rotateY(-14deg) rotateX(3deg) translateZ(-40px);
+  animation: esc-tower-float-2 17s ease-in-out infinite;
+}
+
+.esc-tower--3 {
+  right: 22%;
+  width: 74px;
+  height: 44%;
+  transform: rotateY(-22deg) rotateX(2deg) translateZ(-70px);
+  animation: esc-tower-float-3 12s ease-in-out infinite;
+}
+
+.esc-tower--4 {
+  right: -1.5%;
+  width: 64px;
+  height: 52%;
+  transform: rotateY(-12deg) rotateX(2deg) translateZ(30px);
+  animation: esc-tower-float-2 15s ease-in-out infinite reverse;
+}
+
+@keyframes esc-tower-float-1 {
+
+  0%,
+  100% {
+    transform: rotateY(-18deg) rotateX(2deg) translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: rotateY(-15deg) rotateX(3.5deg) translate3d(-4px, -10px, 8px);
+  }
+}
+
+@keyframes esc-tower-float-2 {
+
+  0%,
+  100% {
+    transform: rotateY(-14deg) rotateX(3deg) translate3d(0, 0, -40px);
+  }
+
+  50% {
+    transform: rotateY(-18deg) rotateX(1.5deg) translate3d(3px, -14px, -28px);
+  }
+}
+
+@keyframes esc-tower-float-3 {
+
+  0%,
+  100% {
+    transform: rotateY(-22deg) rotateX(2deg) translate3d(0, 0, -70px);
+  }
+
+  50% {
+    transform: rotateY(-19deg) rotateX(3.5deg) translate3d(-2px, -8px, -55px);
+  }
+}
+
+/* Flowing champagne-gold 3D ribbons */
+.esc-ribbons-wrap {
+  position: absolute;
+  inset: -4% -6%;
+  pointer-events: none;
+  transform: translate3d(calc(var(--mx) * 24px), calc(var(--my) * 14px), 0);
+  will-change: transform;
+}
+
+.esc-ribbon-path {
+  transform-origin: center;
+  will-change: transform;
+}
+
+.esc-ribbon-flow-1 {
+  animation: esc-ribbon-sway-1 13s ease-in-out infinite;
+}
+
+.esc-ribbon-flow-2 {
+  animation: esc-ribbon-sway-2 16s ease-in-out infinite;
+}
+
+.esc-ribbon-flow-3 {
+  animation: esc-ribbon-sway-3 19s ease-in-out infinite;
+}
+
+.esc-ribbon-sheen {
+  stroke-dasharray: 280 1200;
+  animation: esc-ribbon-pulse 8.5s linear infinite;
+}
+
+.esc-ribbon-sheen--delay {
+  stroke-dasharray: 220 1100;
+  animation: esc-ribbon-pulse 11s linear infinite reverse;
+}
+
+@keyframes esc-ribbon-sway-1 {
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+
+  50% {
+    transform: translate3d(14px, -12px, 0) scaleY(1.03);
+  }
+}
+
+@keyframes esc-ribbon-sway-2 {
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+
+  50% {
+    transform: translate3d(-16px, 10px, 0) scaleY(0.97);
+  }
+}
+
+@keyframes esc-ribbon-sway-3 {
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(10px, 14px, 0);
+  }
+}
+
+@keyframes esc-ribbon-pulse {
+  from {
+    stroke-dashoffset: 1480;
+  }
+
+  to {
+    stroke-dashoffset: -1480;
+  }
+}
+
+/* Subtle left-side dark-blue vignette so white & gold typography pops */
+.esc-text-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 62% 90% at 22% 52%,
+    rgba(9, 20, 36, 0.64) 0%,
+    rgba(14, 29, 50, 0.34) 52%,
+    rgba(14, 29, 50, 0) 86%
+  );
+}
+
+/* Communication network & gold particles canvas */
+.esc-network-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transform: translate3d(calc(var(--mx) * 10px), calc(var(--my) * 8px), 0);
+  will-change: transform;
+}
+
+/* Luminous metallic champagne-gold italic gradient matching Home Hero */
+.esc-gold-word {
+  display: inline-block;
+  padding-right: 0.14em;
+  padding-bottom: 0.06em;
+  background-image: linear-gradient(
+    112deg,
+    #f6e7b8 0%,
+    #e0bc63 44%,
+    #c69a38 78%,
+    #f1dca0 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 14px rgba(216, 180, 90, 0.22));
+}
+
+/* Floating soft orb reflections */
+.esc-orb {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(2px);
+  animation: esc-orb-drift 11s ease-in-out infinite alternate;
+}
+
+@keyframes esc-orb-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.55; }
+  100% { transform: translate3d(10px, -16px, 0) scale(1.08); opacity: 0.92; }
+}
+
+/* Bottom champagne-gold hairline transition */
+.esc-hero-divider {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(216, 180, 90, 0.85) 50%,
+    transparent 100%
+  );
+}
+
+/* Mobile optimization */
+@media (max-width: 767px) {
+  .esc-tower--1 {
+    right: -12px;
+    width: 72px;
+    height: 60%;
+    opacity: 0.65;
+  }
+
+  .esc-tower--2 {
+    right: 58px;
+    width: 58px;
+    height: 44%;
+    opacity: 0.5;
+  }
+
+  .esc-tower--3,
+  .esc-tower--4 {
+    display: none;
+  }
+
+
+  .esc-hero-photo {
+    opacity: 0.34;
+  }
+
+  .esc-text-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(22, 37, 56, 0.62) 0%,
+      rgba(34, 53, 76, 0.42) 65%,
+      rgba(22, 37, 56, 0.6) 100%
+    );
+  }
+}
+
+/* Respect prefers-reduced-motion accessibility settings */
+@media (prefers-reduced-motion: reduce) {
+
+  .esc-hero-ambient,
+  .esc-hero-photo-wrap,
+  .esc-tower-stage,
+  .esc-ribbons-wrap,
+  .esc-network-canvas {
+    transform: none !important;
+  }
+
+  .esc-hero-photo,
+  .esc-hero-sheen,
+  .esc-tower-face::after,
+  .esc-tower--1,
+  .esc-tower--2,
+  .esc-tower--3,
+  .esc-tower--4,
+  .esc-ribbon-flow-1,
+  .esc-ribbon-flow-2,
+  .esc-ribbon-flow-3,
+  .esc-ribbon-sheen,
+  .esc-ribbon-sheen--delay,
+  .esc-orb {
+    animation: none !important;
+  }
+}

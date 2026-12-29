@@ -182,7 +182,10 @@ export function resolveVisitingCardDesign(card = {}) {
     secondary_color: safeHex(card.secondary_color, theme.secondary_color),
     accent_color: safeHex(card.accent_color, theme.accent_color),
     text_color: safeHex(card.text_color, theme.text_color),
-    gradient_angle: Math.min(360, Math.max(0, Number(card.gradient_angle ?? 135) || 135)),
+    gradient_angle: Math.min(
+      360,
+      Math.max(0, Number.isFinite(Number(card.gradient_angle)) && card.gradient_angle !== '' && card.gradient_angle !== null && card.gradient_angle !== undefined ? Number(card.gradient_angle) : 135)
+    ),
     alignment: ['left', 'center', 'right'].includes(card.alignment) ? card.alignment : 'left',
     logo_position: ['left', 'center', 'right'].includes(card.logo_position)
       ? card.logo_position

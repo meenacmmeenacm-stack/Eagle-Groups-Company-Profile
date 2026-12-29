@@ -3,19 +3,70 @@ import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown, LayoutDashboard, Menu, X } from 'lucide-react';
 import { siteContent } from '../data/siteContent';
+import { gsap, ScrollTrigger } from '../lib/gsap';
 import { EagleLogo } from './EagleLogo';
 
 export function Navbar() {
   const { pathname, hash } = useLocation();
   const [isScrolled, setIsScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState('home');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [companiesMenuOpen, setCompaniesMenuOpen] = useState(false);
-  const [resourcesMenuOpen, setResourcesMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
-  const resourcesDropdownRef = useRef(null);
+  const progressBarRef = useRef(null);
   const shouldReduceMotion = useReducedMotion();
 
   const isHome = pathname === '/';
+
+  useEffect(() => {
+    if (shouldReduceMotion || !progressBarRef.current) return undefined;
+    const bar = progressBarRef.current;
+    gsap.set(bar, { scaleX: 0, transformOrigin: 'left center' });
+    const tween = gsap.to(bar, {
+      scaleX: 1,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: document.documentElement,
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: 0.25,
+      },
+    });
+    return () => {
+      tween.scrollTrigger?.kill();
+      tween.kill();
+      ScrollTrigger.refresh();
+    };
+  }, [pathname, shouldReduceMotion]);
+
+  // Smooth active-section tracking on the homepage via ScrollTrigger.
+  // Delayed slightly so AnimatePresence finishes mounting homepage sections
+  // when navigating back from sub-pages.
+  useEffect(() => {
+    if (!isHome) return undefined;
+    let triggers = [];
+    const timer = window.setTimeout(() => {
+      const ids = ['home', 'about', 'why-choose-us', 'companies', 'contact'];
+      triggers = ids
+        .map((id) => {
+          const el = document.getElementById(id);
+          if (!el) return null;
+          return ScrollTrigger.create({
+            trigger: el,
+            start: 'top 45%',
+            end: 'bottom 45%',
+            onEnter: () => setActiveSection(id),
+            onEnterBack: () => setActiveSection(id),
+          });
+        })
+        .filter(Boolean);
+    }, 320);
+
+    return () => {
+      window.clearTimeout(timer);
+      triggers.forEach((t) => t.kill());
+    };
+  }, [isHome]);
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 24);
@@ -27,7 +78,6 @@ export function Navbar() {
   useEffect(() => {
     setMobileOpen(false);
     setCompaniesMenuOpen(false);
-    setResourcesMenuOpen(false);
   }, [pathname, hash]);
 
   useEffect(() => {
@@ -35,15 +85,11 @@ export function Navbar() {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setCompaniesMenuOpen(false);
       }
-      if (resourcesDropdownRef.current && !resourcesDropdownRef.current.contains(event.target)) {
-        setResourcesMenuOpen(false);
-      }
     };
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         setMobileOpen(false);
         setCompaniesMenuOpen(false);
-        setResourcesMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -62,40 +108,45 @@ export function Navbar() {
   }, [mobileOpen]);
 
   const navLinkClass = (active) =>
-    `relative whitespace-nowrap py-2 text-sm font-medium transition-colors duration-200 ${
-      active ? 'text-gold-400' : 'text-slate-100 hover:text-gold-300'
+    `relative whitespace-nowrap py-2 text-[13px] font-medium transition-colors duration-200 2xl:text-sm ${active ? 'text-gold-700' : 'text-navy-900 hover:text-gold-700'
     }`;
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
-        isScrolled || mobileOpen
-          ? 'border-b border-white/10 bg-navy-900/98 shadow-lg shadow-navy-950/25 backdrop-blur-md'
-          : 'border-b border-white/10 bg-navy-900/80 backdrop-blur-sm'
-      }`}
+      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${isScrolled || mobileOpen
+        ? 'border-b border-slate-200 bg-white/98 shadow-md shadow-navy-900/5 backdrop-blur-md'
+        : 'border-b border-slate-200/80 bg-white/95 backdrop-blur-md'
+        }`}
     >
+      {/* Subtle gold scroll progress bar */}
+      <div
+        ref={progressBarRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-gold-600 via-gold-400 to-gold-300"
+        style={{ transform: 'scaleX(0)', transformOrigin: 'left center' }}
+      />
       <nav
         aria-label="Primary navigation"
-        className="mx-auto flex h-20 w-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 xl:px-10"
+        className="mx-auto flex h-[5.25rem] w-full max-w-[1480px] items-center justify-between gap-3 px-4 sm:px-5 xl:px-5 2xl:px-10"
       >
         <Link
           to="/"
           aria-label={siteContent.brand.logoAriaLabel}
           className="group shrink-0 rounded-md py-1 focus-visible:outline-offset-4"
         >
-          <EagleLogo name={siteContent.brand.name} subtitle="" variant="light" />
+          <EagleLogo name={siteContent.brand.name} subtitle={siteContent.brand.tagline} variant="dark" />
         </Link>
 
-        {/* Desktop Links */}
-        <div className="hidden shrink-0 items-center xl:flex">
-          <ul className="flex items-center gap-4 2xl:gap-6">
+        {/* Desktop Links — single line fit across laptop & desktop widths */}
+        <div className="hidden min-w-0 shrink-0 items-center xl:flex">
+          <ul className="flex flex-nowrap items-center gap-2.5 xl:gap-3 2xl:gap-5">
             <li>
-              <Link to="/" className={navLinkClass(isHome && (!hash || hash === '#home'))}>
+              <Link to="/" className={navLinkClass(isHome && activeSection === 'home')}>
                 Home
               </Link>
             </li>
             <li>
-              <Link to="/about" className={navLinkClass(pathname === '/about')}>
+              <Link to="/about" className={navLinkClass(pathname === '/about' || (isHome && activeSection === 'about'))}>
                 About Us
               </Link>
             </li>
@@ -110,13 +161,12 @@ export function Navbar() {
               <Link
                 to="/#companies"
                 onClick={() => setCompaniesMenuOpen(false)}
-                className={`${navLinkClass(isHome && hash === '#companies')} inline-flex items-center gap-1`}
+                className={`${navLinkClass(isHome && activeSection === 'companies')} inline-flex items-center gap-1`}
               >
                 <span>Our Companies</span>
                 <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                    companiesMenuOpen ? 'rotate-180 text-gold-400' : ''
-                  }`}
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${companiesMenuOpen ? 'rotate-180 text-gold-400' : ''
+                    }`}
                   aria-hidden="true"
                 />
               </Link>
@@ -131,14 +181,14 @@ export function Navbar() {
                     transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
                     className="absolute left-0 top-full w-80 pt-3"
                   >
-                    <div className="overflow-hidden rounded-xl border border-white/10 bg-navy-950/98 p-2 shadow-2xl">
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-navy-900/10">
                       {siteContent.companies.map((company) => {
                         const cls =
-                          'block rounded-lg px-4 py-3 text-slate-200 transition-colors hover:bg-white/8 hover:text-white';
+                          'block rounded-lg px-4 py-3 text-navy-900 transition-colors hover:bg-slate-50 hover:text-gold-700';
                         const body = (
                           <>
                             <p className="font-display text-sm font-semibold">{company.name}</p>
-                            <p className="mt-0.5 text-xs text-slate-400">{company.heroTagline}</p>
+                            <p className="mt-0.5 text-xs text-slate-500">{company.heroTagline}</p>
                           </>
                         );
                         return company.externalUrl ? (
@@ -169,60 +219,50 @@ export function Navbar() {
               </AnimatePresence>
             </li>
 
-            <li
-              ref={resourcesDropdownRef}
-              className="relative"
-              onMouseEnter={() => setResourcesMenuOpen(true)}
-              onMouseLeave={() => setResourcesMenuOpen(false)}
-            >
-              <button
-                type="button"
-                onClick={() => setResourcesMenuOpen((value) => !value)}
-                aria-expanded={resourcesMenuOpen}
-                className={`${navLinkClass(['/company-profile-download', '/brochures', '/visiting-cards'].includes(pathname))} inline-flex items-center gap-1`}
+            <li>
+              <Link
+                to="/company-profile-download"
+                className={navLinkClass(pathname === '/company-profile-download' || pathname === '/brochures')}
               >
-                <span>Resources</span>
-                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${resourcesMenuOpen ? 'rotate-180 text-gold-400' : ''}`} aria-hidden="true" />
-              </button>
-              <AnimatePresence>
-                {resourcesMenuOpen && (
-                  <motion.div role="menu" initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }} transition={{ duration: shouldReduceMotion ? 0 : 0.18 }} className="absolute left-0 top-full w-72 pt-3">
-                    <div className="overflow-hidden rounded-xl border border-white/10 bg-navy-950/98 p-2 shadow-2xl">
-                      {[
-                        ['/brochures', 'Brochures', 'Company profile and corporate documents'],
-                        ['/company-profile-download', 'Company Profile', 'Profile, brochure, and presentations'],
-                        ['/visiting-cards', 'Visiting Cards', 'Employee Front and Back cards'],
-                      ].map(([to, label, description]) => (
-                        <Link key={to} to={to} role="menuitem" onClick={() => setResourcesMenuOpen(false)} className={`block rounded-lg px-4 py-3 transition-colors hover:bg-white/8 hover:text-white ${pathname === to ? 'bg-gold-500/15 text-gold-300 ring-1 ring-gold-500/40' : 'text-slate-200'}`}>
-                          <p className="font-display text-sm font-semibold">{label}</p>
-                          <p className="mt-0.5 text-xs text-slate-400">{description}</p>
-                        </Link>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                Brochure
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/3d-company-profile"
+                className={navLinkClass(pathname === '/3d-company-profile')}
+              >
+                3D Company Profile
+              </Link>
             </li>
             <li>
               <Link
                 to="/#why-choose-us"
-                className={navLinkClass(isHome && hash === '#why-choose-us')}
+                className={navLinkClass(isHome && activeSection === 'why-choose-us')}
               >
                 Why Choose Us
               </Link>
             </li>
             <li>
-              <Link to="/#contact" className={navLinkClass(isHome && hash === '#contact')}>
-                Contact Us
+              <Link
+                to="/escalation-matrix"
+                className={navLinkClass(pathname === '/escalation-matrix')}
+              >
+                Escalation Matrix
               </Link>
             </li>
             <li>
+              <Link to="/#contact" className={navLinkClass(isHome && activeSection === 'contact')}>
+                Contact
+              </Link>
+            </li>
+            <li className="shrink-0">
               <Link
                 to="/admin"
                 aria-label="Open Eagle Groups admin panel"
-                className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-gold-500/70 bg-gold-500/10 px-3.5 py-2 text-sm font-semibold text-gold-300 shadow-sm transition-all duration-200 hover:border-gold-400 hover:bg-gold-500 hover:text-navy-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-navy-900"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-navy-900 bg-navy-900 px-3.5 py-2 text-[13px] font-semibold text-white shadow-sm transition-all duration-200 hover:border-gold-500 hover:bg-gold-500 hover:text-navy-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 2xl:gap-2 2xl:px-4 2xl:text-sm"
               >
-                <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                <LayoutDashboard className="h-3.5 w-3.5 2xl:h-4 2xl:w-4" aria-hidden="true" />
                 Admin Panel
               </Link>
             </li>
@@ -236,7 +276,7 @@ export function Navbar() {
           aria-expanded={mobileOpen}
           aria-controls="mobile-nav-drawer"
           aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-white/15 bg-white/5 text-white transition-colors hover:border-gold-500 hover:text-gold-400 xl:hidden"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-navy-900 transition-colors hover:border-gold-500 hover:text-gold-700 xl:hidden"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -251,23 +291,38 @@ export function Navbar() {
             animate={{ opacity: 1, height: 'auto' }}
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="max-h-[calc(100svh-5rem)] overflow-y-auto border-t border-white/10 bg-navy-950/98 backdrop-blur-md xl:hidden"
+            className="max-h-[calc(100svh-5.5rem)] overflow-y-auto border-t border-slate-200 bg-white/98 backdrop-blur-md xl:hidden"
           >
             <div className="mx-auto w-full max-w-[1440px] px-4 pb-8 pt-4 sm:px-6 xl:px-10">
-              <div className="flex flex-col divide-y divide-white/10">
-                <Link to="/" className="py-3.5 text-base font-medium text-white">Home</Link>
-                <Link to="/about" className="py-3.5 text-base font-medium text-white">About Us</Link>
-                <Link to="/brochures" aria-current={pathname === '/brochures' ? 'page' : undefined} className={`py-3.5 text-base font-medium ${pathname === '/brochures' ? 'text-gold-400' : 'text-white'}`}>Brochures</Link>
-                <Link to="/company-profile-download" className="py-3.5 text-base font-medium text-white">Company Profile</Link>
-                <Link to="/visiting-cards" className="py-3.5 text-base font-medium text-white">Visiting Cards</Link>
-                <Link to="/#companies" className="py-3.5 text-base font-medium text-white">Our Companies</Link>
-                <Link to="/#why-choose-us" className="py-3.5 text-base font-medium text-white">Why Choose Us</Link>
-                <Link to="/#contact" className="py-3.5 text-base font-medium text-white">Contact Us</Link>
+              <div className="flex flex-col divide-y divide-slate-200">
+                <Link to="/" className="py-3.5 text-base font-medium text-navy-900">Home</Link>
+                <Link to="/about" className="py-3.5 text-base font-medium text-navy-900">About Us</Link>
+                <Link to="/#companies" className="py-3.5 text-base font-medium text-navy-900">Our Companies</Link>
+                <Link
+                  to="/company-profile-download"
+                  className={`py-3.5 text-base font-medium ${pathname === '/company-profile-download' || pathname === '/brochures' ? 'text-gold-700' : 'text-navy-900'}`}
+                >
+                  Brochure
+                </Link>
+                <Link
+                  to="/3d-company-profile"
+                  className={`py-3.5 text-base font-medium ${pathname === '/3d-company-profile' ? 'text-gold-700' : 'text-navy-900'}`}
+                >
+                  3D Company Profile
+                </Link>
+                <Link to="/#why-choose-us" className="py-3.5 text-base font-medium text-navy-900">Why Choose Us</Link>
+                <Link
+                  to="/escalation-matrix"
+                  className={`py-3.5 text-base font-medium ${pathname === '/escalation-matrix' ? 'text-gold-700' : 'text-navy-900'}`}
+                >
+                  Escalation Matrix
+                </Link>
+                <Link to="/#contact" className="py-3.5 text-base font-medium text-navy-900">Contact</Link>
               </div>
               <Link
                 to="/admin"
                 aria-label="Open Eagle Groups admin panel"
-                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-gold-500/70 bg-gold-500/10 px-5 py-3.5 text-base font-semibold text-gold-300 transition-colors hover:bg-gold-500 hover:text-navy-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3.5 text-base font-semibold text-white transition-colors hover:bg-gold-500 hover:text-navy-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
               >
                 <LayoutDashboard className="h-5 w-5" aria-hidden="true" />
                 Admin Panel

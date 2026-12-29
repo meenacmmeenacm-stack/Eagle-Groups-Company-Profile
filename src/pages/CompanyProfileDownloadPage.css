@@ -1,0 +1,755 @@
+/* Scoped CSS keyframe animations exclusively for the Brochure page (/company-profile-download) */
+
+/* ---- Hero Background Atmosphere (slightly lighter luminous corporate blue) ---- */
+.brochure-hero-section {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(
+    118deg,
+    #162f4f 0%,
+    #21426a 38%,
+    #2f5885 72%,
+    #49729d 100%
+  );
+}
+
+/* Soft glowing upper-right skylight cloud wash */
+.brochure-hero-skylight {
+  position: absolute;
+  top: -22%;
+  right: -8%;
+  width: 56%;
+  height: 94%;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse at 65% 32%,
+    rgba(244, 248, 253, 0.56) 0%,
+    rgba(196, 218, 242, 0.28) 44%,
+    rgba(47, 88, 133, 0) 74%
+  );
+  filter: blur(28px);
+  animation: brochure-skylight-breathe 10s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+@keyframes brochure-skylight-breathe {
+  0% { transform: scale(0.95) translate3d(0, 0, 0); opacity: 0.78; }
+  100% { transform: scale(1.06) translate3d(-16px, 12px, 0); opacity: 1; }
+}
+
+/* Subtle architectural floor sheen along bottom edge */
+.brochure-hero-floor {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 28%;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(14, 34, 60, 0.62) 0%,
+    rgba(24, 52, 86, 0.24) 55%,
+    transparent 100%
+  );
+}
+
+.brochure-hero-glow {
+  animation: brochure-ambient-pulse 9s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.brochure-hero-sweep {
+  position: absolute;
+  inset: -25%;
+  pointer-events: none;
+  background: linear-gradient(114deg,
+      transparent 36%,
+      rgba(232, 204, 130, 0.1) 48%,
+      rgba(255, 255, 255, 0.08) 53%,
+      transparent 66%);
+  animation: brochure-light-sweep 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes brochure-ambient-pulse {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.95);
+    opacity: 0.22;
+  }
+
+  100% {
+    transform: translate3d(-18px, 14px, 0) scale(1.08);
+    opacity: 0.38;
+  }
+}
+
+@keyframes brochure-light-sweep {
+  0% {
+    transform: translate3d(-24%, -4%, 0);
+    opacity: 0;
+  }
+
+  20% {
+    opacity: 0.85;
+  }
+
+  60% {
+    opacity: 0.45;
+  }
+
+  100% {
+    transform: translate3d(28%, 4%, 0);
+    opacity: 0;
+  }
+}
+
+/* Sweeping golden edge ribbons (bottom-left triangle + right arc) */
+.brochure-ribbon-arc {
+  animation: brochure-arc-breathe 12s ease-in-out infinite alternate;
+  transform-origin: right center;
+  will-change: transform, opacity;
+}
+
+@keyframes brochure-arc-breathe {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.88;
+  }
+
+  100% {
+    transform: translate3d(-8px, -6px, 0);
+    opacity: 1;
+  }
+}
+
+/* ---- Staggered Fade-Up Entrance for Hero Copy & Buttons ---- */
+.brochure-fade-up {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+  animation: brochure-fade-up-in 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.brochure-fade-up--1 {
+  animation-delay: 0.05s;
+}
+
+.brochure-fade-up--2 {
+  animation-delay: 0.16s;
+}
+
+.brochure-fade-up--3 {
+  animation-delay: 0.28s;
+}
+
+.brochure-fade-up--4 {
+  animation-delay: 0.4s;
+}
+
+.brochure-fade-up--5 {
+  animation-delay: 0.52s;
+}
+
+@keyframes brochure-fade-up-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Italic gold headline word with safe swash clearance */
+.brochure-gold-italic {
+  display: inline-block;
+  padding-right: 0.14em;
+  padding-bottom: 0.05em;
+  background-image: linear-gradient(112deg,
+      #f6e5b0 0%,
+      #deb85d 45%,
+      #c39836 78%,
+      #f1dca0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- Right-Side Hero 3D Book + Glowing Golden Base Rings ---- */
+.brochure-hero-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 410px;
+  perspective: 1600px;
+  padding-bottom: 34px;
+}
+
+/* Warm golden pool glow right beneath the book on the glossy floor */
+.brochure-base-glow {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  width: 400px;
+  height: 116px;
+  margin-left: -200px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    rgba(255, 244, 200, 0.84) 0%,
+    rgba(222, 186, 98, 0.5) 38%,
+    rgba(216, 180, 90, 0) 72%
+  );
+  filter: blur(18px);
+  animation: brochure-base-pulse 5.5s ease-in-out infinite alternate;
+}
+
+@keyframes brochure-base-pulse {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.76;
+  }
+
+  100% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+/* Subtle glossy floor reflection directly under the book */
+.brochure-floor-reflection {
+  position: absolute;
+  bottom: -26px;
+  left: 50%;
+  width: 240px;
+  height: 60px;
+  margin-left: -120px;
+  pointer-events: none;
+  background: linear-gradient(to bottom,
+      rgba(235, 206, 130, 0.24) 0%,
+      rgba(28, 62, 108, 0.16) 45%,
+      transparent 100%);
+  filter: blur(10px);
+  border-radius: 50%;
+}
+
+/* Swirling luminous golden energy rings around the base of the hero book */
+.brochure-energy-rings {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  width: 410px;
+  height: 110px;
+  margin-left: -205px;
+  pointer-events: none;
+  transform-style: preserve-3d;
+}
+
+.brochure-energy-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.brochure-energy-ring--1 {
+  border: 2px solid rgba(255, 238, 180, 0.78);
+  border-top-color: rgba(255, 250, 224, 0.98);
+  border-left-color: rgba(216, 180, 90, 0.25);
+  box-shadow:
+    0 0 22px rgba(246, 220, 140, 0.65),
+    inset 0 0 18px rgba(246, 220, 140, 0.35);
+  animation: brochure-energy-spin-1 9s linear infinite;
+}
+
+.brochure-energy-ring--2 {
+  inset: -10px -28px;
+  border: 1.5px solid rgba(232, 198, 108, 0.56);
+  border-bottom-color: rgba(255, 245, 210, 0.96);
+  border-right-color: transparent;
+  box-shadow: 0 0 18px rgba(216, 180, 90, 0.45);
+  animation: brochure-energy-spin-2 13s linear infinite;
+}
+
+.brochure-energy-ring--3 {
+  inset: 8px 18px;
+  border: 1px solid rgba(255, 245, 210, 0.62);
+  border-right-color: transparent;
+  border-left-color: rgba(255, 245, 210, 0.95);
+  box-shadow: 0 0 14px rgba(255, 236, 175, 0.5);
+  animation: brochure-energy-spin-3 7.5s linear infinite;
+}
+
+.brochure-halo-dot {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffffff 0%, #f7e3a2 55%, #d0ac51 100%);
+  box-shadow: 0 0 16px rgba(255, 238, 170, 0.98);
+}
+
+@keyframes brochure-energy-spin-1 {
+  0% {
+    transform: rotateX(76deg) rotateY(-4deg) rotateZ(0deg);
+  }
+
+  100% {
+    transform: rotateX(76deg) rotateY(-4deg) rotateZ(360deg);
+  }
+}
+
+@keyframes brochure-energy-spin-2 {
+  0% {
+    transform: rotateX(72deg) rotateY(8deg) rotateZ(360deg);
+  }
+
+  100% {
+    transform: rotateX(72deg) rotateY(8deg) rotateZ(0deg);
+  }
+}
+
+@keyframes brochure-energy-spin-3 {
+  0% {
+    transform: rotateX(79deg) rotateY(-6deg) rotateZ(0deg);
+  }
+
+  100% {
+    transform: rotateX(79deg) rotateY(-6deg) rotateZ(-360deg);
+  }
+}
+
+/* Rising subtle gold spark particles around the base */
+.brochure-spark {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle, #fff9e6 0%, #e5be60 65%, transparent 100%);
+  box-shadow: 0 0 8px rgba(246, 218, 132, 0.8);
+  animation: brochure-spark-rise 4.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes brochure-spark-rise {
+  0% {
+    transform: translate3d(0, 12px, 0) scale(0.5);
+    opacity: 0;
+  }
+
+  25% {
+    opacity: 0.95;
+  }
+
+  80% {
+    opacity: 0.45;
+  }
+
+  100% {
+    transform: translate3d(10px, -68px, 0) scale(1);
+    opacity: 0;
+  }
+}
+
+/* Hero 3D Book Entrance + Continuous Float + Slow Limited Rotation */
+.brochure-hero-book-enter {
+  position: relative;
+  z-index: 6;
+  transform-style: preserve-3d;
+  opacity: 0;
+  animation: brochure-hero-book-arrive 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes brochure-hero-book-arrive {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 30px, -70px) rotateY(-22deg) rotateX(6deg) scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateY(0deg) rotateX(0deg) scale(1);
+  }
+}
+
+.brochure-hero-book-float {
+  transform-style: preserve-3d;
+  animation: brochure-float-bob 6.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.brochure-hero-book-tilt {
+  position: relative;
+  width: 248px;
+  height: 334px;
+  transform-style: preserve-3d;
+  animation: brochure-hero-slow-tilt 10.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.brochure-hero-stage:hover .brochure-hero-book-tilt {
+  animation-play-state: paused;
+}
+
+@keyframes brochure-hero-slow-tilt {
+
+  0%,
+  100% {
+    transform: rotateY(-12deg) rotateX(3deg);
+  }
+
+  50% {
+    transform: rotateY(-3deg) rotateX(1deg);
+  }
+}
+
+/* Real 3D hardcover book faces */
+.brochure-hbook-front {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px 12px 12px 5px;
+  overflow: hidden;
+  transform: translateZ(15px);
+  background: linear-gradient(155deg, #0b203d 0%, #102a4e 52%, #08182e 100%);
+  border: 1px solid rgba(235, 204, 128, 0.45);
+  box-shadow:
+    inset 18px 0 32px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 32px 60px -12px rgba(2, 10, 22, 0.72);
+}
+
+.brochure-hbook-spine {
+  position: absolute;
+  top: 0;
+  left: -15px;
+  width: 30px;
+  height: 100%;
+  transform: rotateY(-90deg);
+  background: linear-gradient(90deg, #040d1b 0%, #1c3960 48%, #e4be64 94%, #fff3ca 100%);
+  border-top: 1px solid rgba(235, 204, 128, 0.45);
+  border-bottom: 1px solid rgba(235, 204, 128, 0.45);
+}
+
+.brochure-hbook-pages {
+  position: absolute;
+  top: 5px;
+  right: -14px;
+  width: 28px;
+  height: calc(100% - 10px);
+  transform: rotateY(90deg);
+  background: repeating-linear-gradient(to right, #fffdf8 0px, #eae3d2 1.5px, #ffffff 3px);
+}
+
+.brochure-hbook-bottom {
+  position: absolute;
+  left: 3px;
+  bottom: -14px;
+  width: calc(100% - 6px);
+  height: 28px;
+  transform: rotateX(-90deg);
+  background: linear-gradient(180deg, #f3ecda 0%, #ffffff 100%);
+  box-shadow: 0 0 24px rgba(246, 220, 140, 0.45);
+}
+
+/* ---- Showcase Section Below Hero (preserves real uploaded PDF booklet) ---- */
+.brochure-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1450px;
+  padding: 28px 16px;
+}
+
+.brochure-stage-glow {
+  position: absolute;
+  width: 360px;
+  height: 360px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle,
+      rgba(208, 172, 81, 0.28) 0%,
+      rgba(16, 30, 53, 0.06) 52%,
+      transparent 74%);
+  filter: blur(20px);
+  animation: brochure-glow-breathe 7.5s ease-in-out infinite alternate;
+}
+
+@keyframes brochure-glow-breathe {
+  0% {
+    transform: scale(0.94);
+    opacity: 0.72;
+  }
+
+  100% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+.brochure-halo-system {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transform-style: preserve-3d;
+}
+
+.brochure-halo-ring {
+  position: absolute;
+  border-radius: 9999px;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.brochure-halo-ring--1 {
+  width: 370px;
+  height: 370px;
+  border: 1.5px solid rgba(208, 172, 81, 0.48);
+  border-top-color: rgba(243, 225, 166, 0.96);
+  border-bottom-color: rgba(208, 172, 81, 0.14);
+  box-shadow: 0 0 18px rgba(208, 172, 81, 0.16);
+  animation: brochure-halo-spin-1 20s linear infinite;
+}
+
+.brochure-halo-ring--2 {
+  width: 424px;
+  height: 424px;
+  border: 1px dashed rgba(208, 172, 81, 0.4);
+  animation: brochure-halo-spin-2 28s linear infinite;
+}
+
+@keyframes brochure-halo-spin-1 {
+  0% {
+    transform: rotateX(70deg) rotateY(-14deg) rotateZ(0deg);
+  }
+
+  100% {
+    transform: rotateX(70deg) rotateY(-14deg) rotateZ(360deg);
+  }
+}
+
+@keyframes brochure-halo-spin-2 {
+  0% {
+    transform: rotateX(64deg) rotateY(14deg) rotateZ(360deg);
+  }
+
+  100% {
+    transform: rotateX(64deg) rotateY(14deg) rotateZ(0deg);
+  }
+}
+
+.brochure-enter-3d {
+  position: relative;
+  z-index: 4;
+  transform-style: preserve-3d;
+  opacity: 0;
+  animation: brochure-3d-arrive 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes brochure-3d-arrive {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 26px, -60px) rotateY(-16deg) rotateX(4deg) scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateY(0deg) rotateX(0deg) scale(1);
+  }
+}
+
+.brochure-float-loop {
+  transform-style: preserve-3d;
+  animation: brochure-float-bob 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes brochure-float-bob {
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+.brochure-tilt-loop {
+  transform-style: preserve-3d;
+  animation: brochure-slow-tilt 11s ease-in-out infinite;
+  will-change: transform;
+}
+
+.brochure-stage:hover .brochure-tilt-loop {
+  animation-play-state: paused;
+}
+
+@keyframes brochure-slow-tilt {
+
+  0%,
+  100% {
+    transform: rotateY(-6deg) rotateX(2deg);
+  }
+
+  50% {
+    transform: rotateY(5deg) rotateX(-1.5deg);
+  }
+}
+
+.brochure-cover-sheen {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background: linear-gradient(118deg,
+      transparent 35%,
+      rgba(255, 255, 255, 0.22) 48%,
+      rgba(243, 225, 166, 0.12) 53%,
+      transparent 65%);
+  animation: brochure-cover-gloss 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes brochure-cover-gloss {
+
+  0%,
+  100% {
+    transform: translate3d(-32%, 0, 0);
+    opacity: 0.3;
+  }
+
+  50% {
+    transform: translate3d(32%, 0, 0);
+    opacity: 0.85;
+  }
+}
+
+/* Smooth CTA button hover shimmer */
+.brochure-cta {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+.brochure-cta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg,
+      transparent 30%,
+      rgba(255, 255, 255, 0.34) 50%,
+      transparent 70%);
+  transform: translateX(-115%);
+  transition: transform 0.65s ease;
+}
+
+.brochure-cta:hover:not(:disabled)::after {
+  transform: translateX(115%);
+}
+
+/* Responsive mobile tuning */
+@media (max-width: 1023px) {
+  .brochure-hero-stage {
+    min-height: 390px;
+  }
+}
+
+@media (max-width: 639px) {
+  .brochure-hero-stage {
+    min-height: 350px;
+  }
+
+  .brochure-hero-book-tilt {
+    width: 204px;
+    height: 274px;
+  }
+
+  .brochure-energy-rings {
+    width: 310px;
+    height: 92px;
+    margin-left: -155px;
+    bottom: 18px;
+  }
+
+  .brochure-base-glow {
+    width: 300px;
+    margin-left: -150px;
+  }
+
+  .brochure-stage {
+    padding: 22px 8px;
+  }
+
+  .brochure-stage-glow {
+    width: 280px;
+    height: 280px;
+  }
+
+  .brochure-halo-ring--1 {
+    width: 286px;
+    height: 286px;
+  }
+
+  .brochure-halo-ring--2 {
+    width: 326px;
+    height: 326px;
+  }
+}
+
+/* Strictly respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+
+  .brochure-hero-skylight,
+  .brochure-hero-glow,
+  .brochure-hero-sweep,
+  .brochure-ribbon-arc,
+  .brochure-fade-up,
+  .brochure-base-glow,
+  .brochure-energy-ring--1,
+  .brochure-energy-ring--2,
+  .brochure-energy-ring--3,
+  .brochure-spark,
+  .brochure-hero-book-enter,
+  .brochure-hero-book-float,
+  .brochure-hero-book-tilt,
+  .brochure-stage-glow,
+  .brochure-halo-ring--1,
+  .brochure-halo-ring--2,
+  .brochure-enter-3d,
+  .brochure-float-loop,
+  .brochure-tilt-loop,
+  .brochure-cover-sheen {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .brochure-spark {
+    opacity: 0 !important;
+  }
+
+  .brochure-cta,
+  .brochure-cta::after {
+    transition: none !important;
+  }
+}

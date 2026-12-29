@@ -1,158 +1,476 @@
-const NAVY = '#101e35';
-const NAVY_DEEP = '#0a1424';
-const GOLD = '#d0ac51';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { toPng } from 'html-to-image';
+import { VisitingCardFace } from '../components/VisitingCard3D.jsx';
 
-function escapeXml(value = '') {
-  return String(value)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&apos;');
+// Logical card size matching the live website preview (exact 1.75:1 ratio).
+// Exported at 3x => 1680x960 px per single side, 1872 px wide for Front+Back sheet.
+const EXPORT_CARD_WIDTH = 560;
+const EXPORT_CARD_HEIGHT = Math.round(EXPORT_CARD_WIDTH / 1.75); // 320px
+const EXPORT_PIXEL_RATIO = 3;
+
+const PINNED_HTML_PROPS = [
+  'boxSizing',
+  'display',
+  'position',
+  'top',
+  'right',
+  'bottom',
+  'left',
+  'zIndex',
+  'overflow',
+  'overflowX',
+  'overflowY',
+  'flexDirection',
+  'flexWrap',
+  'alignItems',
+  'alignContent',
+  'justifyContent',
+  'justifyItems',
+  'alignSelf',
+  'justifySelf',
+  'flexGrow',
+  'flexShrink',
+  'rowGap',
+  'columnGap',
+  'paddingTop',
+  'paddingRight',
+  'paddingBottom',
+  'paddingLeft',
+  'marginTop',
+  'marginRight',
+  'marginBottom',
+  'marginLeft',
+  'fontFamily',
+  'fontSize',
+  'fontWeight',
+  'fontStyle',
+  'lineHeight',
+  'letterSpacing',
+  'textTransform',
+  'textAlign',
+  'whiteSpace',
+  'wordBreak',
+  'overflowWrap',
+  'color',
+  'backgroundColor',
+  'backgroundImage',
+  'backgroundSize',
+  'backgroundPosition',
+  'backgroundRepeat',
+  'borderTopWidth',
+  'borderRightWidth',
+  'borderBottomWidth',
+  'borderLeftWidth',
+  'borderTopStyle',
+  'borderRightStyle',
+  'borderBottomStyle',
+  'borderLeftStyle',
+  'borderTopColor',
+  'borderRightColor',
+  'borderBottomColor',
+  'borderLeftColor',
+  'borderTopLeftRadius',
+  'borderTopRightRadius',
+  'borderBottomRightRadius',
+  'borderBottomLeftRadius',
+  'opacity',
+  'objectFit',
+  'objectPosition',
+  'filter',
+  'boxShadow',
+];
+
+function makeSafeSlug(value = 'employee') {
+  return (
+    String(value)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'eagle-groups'
+  );
 }
 
-function wrapText(value = '', maxLength = 42) {
-  const words = String(value).trim().split(/\s+/).filter(Boolean);
-  const lines = [];
-  let line = '';
-  for (const word of words) {
-    if (`${line} ${word}`.trim().length > maxLength && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = `${line} ${word}`.trim();
-    }
-  }
-  if (line) lines.push(line);
-  return lines.slice(0, 3);
-}
-
-async function imageDataUrl(url) {
+async function toDataUrl(url) {
   if (!url) return '';
+  if (url.startsWith('data:')) return url;
   try {
-    const response = await fetch(url);
-    if (!response.ok) return '';
+    const resolved = new URL(url, window.location.origin).href;
+    const isSameOrigin = resolved.startsWith(window.location.origin);
+    const response = await fetch(resolved, {
+      mode: isSameOrigin ? 'same-origin' : 'cors',
+      cache: 'force-cache',
+    });
+    if (!response.ok) return url;
     const blob = await response.blob();
     return await new Promise((resolve) => {
       const reader = new FileReader();
-      reader.onload = () => resolve(reader.result || '');
-      reader.onerror = () => resolve('');
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : url);
+      reader.onerror = () => resolve(url);
       reader.readAsDataURL(blob);
     });
   } catch {
-    return '';
+    return url;
   }
 }
 
-function curves(side, y) {
-  if (side === 'front') {
-    return `
-      <path d="M80 ${y} H430 C350 ${y + 66} 250 ${y + 104} 80 ${y + 132} Z" fill="${NAVY}"/>
-      <path d="M80 ${y + 132} C250 ${y + 104} 350 ${y + 66} 430 ${y} H490 C395 ${y + 92} 265 ${y + 142} 80 ${y + 176} Z" fill="${GOLD}"/>
-      <path d="M1420 ${y + 400} H1070 C1150 ${y + 334} 1250 ${y + 296} 1420 ${y + 268} Z" fill="${NAVY_DEEP}"/>
-      <path d="M1420 ${y + 268} C1250 ${y + 296} 1150 ${y + 334} 1070 ${y + 400} H1010 C1105 ${y + 308} 1235 ${y + 258} 1420 ${y + 224} Z" fill="${GOLD}"/>`;
-  }
-  return `
-    <path d="M1420 ${y} H1090 C1168 ${y + 56} 1268 ${y + 92} 1420 ${y + 116} Z" fill="${NAVY}"/>
-    <path d="M1420 ${y + 116} C1268 ${y + 92} 1168 ${y + 56} 1090 ${y} H1032 C1122 ${y + 82} 1250 ${y + 128} 1420 ${y + 156} Z" fill="${GOLD}"/>
-    <path d="M80 ${y + 400} H402 C326 ${y + 344} 230 ${y + 308} 80 ${y + 284} Z" fill="${NAVY_DEEP}"/>
-    <path d="M80 ${y + 284} C230 ${y + 308} 326 ${y + 344} 402 ${y + 400} H460 C368 ${y + 320} 240 ${y + 276} 80 ${y + 244} Z" fill="${GOLD}"/>`;
-}
-
-function generatedFront(card, companyName, y, logoDataUrl) {
-  const title = card.display_company_name?.trim() || companyName;
-  const slogan = card.card_title?.trim();
-  return `
-    <rect x="80" y="${y}" width="1340" height="400" rx="36" fill="#ffffff"/>
-    ${curves('front', y)}
-    ${logoDataUrl ? `<image href="${logoDataUrl}" x="665" y="${y + 62}" width="170" height="130" preserveAspectRatio="xMidYMid meet"/>` : `<circle cx="750" cy="${y + 126}" r="62" fill="${NAVY}"/><text x="750" y="${y + 142}" text-anchor="middle" font-family="Arial" font-size="44" font-weight="700" fill="${GOLD}">EG</text>`}
-    <text x="750" y="${y + 248}" text-anchor="middle" font-family="Arial" font-size="54" font-weight="800" fill="${NAVY}">${escapeXml(title)}</text>
-    <rect x="650" y="${y + 276}" width="200" height="8" rx="4" fill="${GOLD}"/>
-    ${slogan ? `<text x="750" y="${y + 326}" text-anchor="middle" font-family="Arial" font-size="25" font-weight="700" letter-spacing="5" fill="#7f601d">${escapeXml(slogan.toUpperCase())}</text>` : ''}`;
-}
-
-function generatedBack(card, companyName, y, logoDataUrl, photoDataUrl) {
-  const title = card.display_company_name?.trim() || companyName;
-  const contacts = [
-    ['Phone', card.phone],
-    ['Email', card.email],
-    ['Website', card.website],
-    ['Address', card.address],
-  ].filter(([, value]) => value?.trim());
-  let contactY = y + 238;
-  const contactSvg = contacts
-    .map(([label, value]) => {
-      const lines = wrapText(value, 54);
-      const svg = lines
-        .map(
-          (line, index) =>
-            `<text x="250" y="${contactY + index * 30}" font-family="Arial" font-size="25" fill="#334155">${index === 0 ? `<tspan font-weight="700" fill="${NAVY}">${label}: </tspan>` : ''}${escapeXml(line)}</text>`
-        )
-        .join('');
-      contactY += Math.max(38, lines.length * 30 + 8);
-      return svg;
-    })
-    .join('');
-
-  return `
-    <rect x="80" y="${y}" width="1340" height="400" rx="36" fill="#ffffff"/>
-    ${curves('back', y)}
-    ${logoDataUrl ? `<image href="${logoDataUrl}" x="150" y="${y + 42}" width="86" height="72" preserveAspectRatio="xMidYMid meet"/>` : `<circle cx="193" cy="${y + 78}" r="38" fill="${NAVY}"/><text x="193" y="${y + 90}" text-anchor="middle" font-family="Arial" font-size="27" font-weight="700" fill="${GOLD}">EG</text>`}
-    <text x="255" y="${y + 72}" font-family="Arial" font-size="31" font-weight="800" fill="${NAVY}">${escapeXml(title)}</text>
-    ${card.card_title?.trim() ? `<text x="255" y="${y + 104}" font-family="Arial" font-size="19" font-weight="700" letter-spacing="3" fill="#7f601d">${escapeXml(card.card_title.trim().toUpperCase())}</text>` : ''}
-    ${photoDataUrl ? `<image href="${photoDataUrl}" x="1190" y="${y + 128}" width="150" height="180" preserveAspectRatio="xMidYMid slice"/>` : ''}
-    <text x="150" y="${y + 170}" font-family="Arial" font-size="58" font-weight="800" fill="${NAVY}">${escapeXml(card.manager_name || 'Employee Name')}</text>
-    <text x="150" y="${y + 208}" font-family="Arial" font-size="25" font-weight="700" letter-spacing="3" fill="#7f601d">${escapeXml([card.designation, card.department, card.employee_id ? `ID ${card.employee_id}` : ''].filter(Boolean).join(' · ').toUpperCase())}</text>
-    ${contactSvg}`;
-}
-
-function placeholder(side, y) {
-  const label = side === 'front' ? 'Front' : 'Back';
-  return `
-    <rect x="80" y="${y}" width="1340" height="400" rx="36" fill="#ffffff"/>
-    ${curves(side, y)}
-    <circle cx="750" cy="${y + 150}" r="58" fill="${NAVY}"/>
-    <text x="750" y="${y + 168}" text-anchor="middle" font-family="Arial" font-size="48" font-weight="700" fill="${GOLD}">!</text>
-    <text x="750" y="${y + 258}" text-anchor="middle" font-family="Arial" font-size="42" font-weight="800" fill="${NAVY}">${label} side not uploaded</text>
-    <text x="750" y="${y + 302}" text-anchor="middle" font-family="Arial" font-size="24" fill="#64748b">Placeholder shown instead of repeating the other side.</text>`;
-}
-
-export async function downloadVisitingCardSheet(card, companyName) {
-  const [frontDataUrl, backDataUrl, logoDataUrl, photoDataUrl] = await Promise.all([
-    imageDataUrl(card.front_image_url),
-    imageDataUrl(card.back_image_url),
-    imageDataUrl(card.logo_url),
-    imageDataUrl(card.photo_url),
+async function inlineCardAssets(card) {
+  const [front_image_url, back_image_url, logo_url, photo_url] = await Promise.all([
+    card?.front_image_url ? toDataUrl(card.front_image_url) : '',
+    card?.back_image_url ? toDataUrl(card.back_image_url) : '',
+    card?.logo_url ? toDataUrl(card.logo_url) : '',
+    card?.photo_url ? toDataUrl(card.photo_url) : '',
   ]);
-  const hasAnyUpload = Boolean(card.front_image_url || card.back_image_url);
 
-  const front = frontDataUrl
-    ? `<image href="${frontDataUrl}" x="80" y="70" width="1340" height="400" preserveAspectRatio="xMidYMid slice"/>`
-    : hasAnyUpload
-      ? placeholder('front', 70)
-      : generatedFront(card, companyName, 70, logoDataUrl);
-  const back = backDataUrl
-    ? `<image href="${backDataUrl}" x="80" y="560" width="1340" height="400" preserveAspectRatio="xMidYMid slice"/>`
-    : hasAnyUpload
-      ? placeholder('back', 560)
-      : generatedBack(card, companyName, 560, logoDataUrl, photoDataUrl);
+  return {
+    ...card,
+    front_image_url: front_image_url || card?.front_image_url || '',
+    back_image_url: back_image_url || card?.back_image_url || '',
+    logo_url: logo_url || card?.logo_url || '',
+    photo_url: photo_url || card?.photo_url || '',
+  };
+}
 
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1040" viewBox="0 0 1500 1040">
-  <rect width="1500" height="1040" fill="#0a1424"/>
-  <text x="80" y="46" font-family="Arial" font-size="26" font-weight="800" letter-spacing="6" fill="${GOLD}">FRONT</text>
-  ${front}
-  <text x="80" y="536" font-family="Arial" font-size="26" font-weight="800" letter-spacing="6" fill="${GOLD}">BACK</text>
-  ${back}
-</svg>`;
+/**
+ * Also inlines fallback DOM images such as /eagle-crest.png rendered inside
+ * <EagleLogoMark /> when card.logo_url is empty.
+ */
+async function inlineDomImages(container) {
+  const images = Array.from(container.querySelectorAll('img'));
+  await Promise.all(
+    images.map(async (img) => {
+      const rawSrc = img.getAttribute('src') || img.src;
+      if (!rawSrc || rawSrc.startsWith('data:')) return;
+      const dataUrl = await toDataUrl(rawSrc);
+      if (dataUrl && dataUrl.startsWith('data:')) {
+        img.setAttribute('src', dataUrl);
+      }
+    })
+  );
+}
 
-  const filename = `${(card.manager_name || 'employee').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-visiting-card-front-back.svg`;
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+function nextFrames(count = 2) {
+  return new Promise((resolve) => {
+    let remaining = count;
+    const step = () => {
+      remaining -= 1;
+      if (remaining <= 0) resolve();
+      else window.requestAnimationFrame(step);
+    };
+    window.requestAnimationFrame(step);
+  });
+}
+
+async function waitForImages(container) {
+  const images = Array.from(container.querySelectorAll('img'));
+  await Promise.all(
+    images.map(async (img) => {
+      if (!img.complete) {
+        await new Promise((resolve) => {
+          img.addEventListener('load', resolve, { once: true });
+          img.addEventListener('error', resolve, { once: true });
+        });
+      }
+      if (typeof img.decode === 'function') {
+        await img.decode().catch(() => {});
+      }
+    })
+  );
+}
+
+/**
+ * Bakes exact computed CSS pixel values from the live laid-out DOM node onto
+ * the cloned node passed into html-to-image's SVG <foreignObject>.
+ *
+ * Root-cause fix: CSS container-query units (`cqi`) and `clamp(...cqi...)`
+ * inside VisitingCard3D.jsx frequently fail to resolve against the intended
+ * container inside Chromium's SVG <foreignObject>, causing collapsed spacing,
+ * overlapping text, shifted logos, and mis-sized icons. Pinning the resolved
+ * pixel values guarantees 1:1 visual parity with the website preview.
+ */
+function pinComputedPixelStyles(original, copy) {
+  if (!original || !copy || original.nodeType !== 1 || copy.nodeType !== 1) return;
+
+  const tag = (original.tagName || '').toUpperCase();
+  // IMPORTANT: Never overwrite attributes/styles on SVG *child* primitives
+  // (<rect>, <path>, <circle>, <polygon>, etc.) — only size the root <svg> box.
+  // Doing so broke Lucide's <Mail> envelope <rect width="20" height="16">.
+  const isSvgRoot = tag === 'SVG';
+  if (!isSvgRoot && original instanceof SVGElement) {
+    return;
+  }
+  const computed = window.getComputedStyle(original);
+  const rect = original.getBoundingClientRect();
+
+  if (isSvgRoot) {
+    if (rect.width > 0 && rect.height > 0) {
+      copy.setAttribute('width', `${Math.round(rect.width * 100) / 100}`);
+      copy.setAttribute('height', `${Math.round(rect.height * 100) / 100}`);
+      copy.style.width = `${rect.width}px`;
+      copy.style.height = `${rect.height}px`;
+      copy.style.minWidth = `${rect.width}px`;
+      copy.style.minHeight = `${rect.height}px`;
+    }
+    copy.style.flexShrink = '0';
+    copy.style.display = 'block';
+    copy.style.color = computed.color;
+    copy.style.opacity = computed.opacity;
+    copy.style.overflow = 'visible';
+    copy.style.transform = 'none';
+    copy.setAttribute('overflow', 'visible');
+    if (original.hasAttribute('viewBox') && !copy.hasAttribute('viewBox')) {
+      copy.setAttribute('viewBox', original.getAttribute('viewBox'));
+    }
+    if (original.hasAttribute('preserveAspectRatio') && !copy.hasAttribute('preserveAspectRatio')) {
+      copy.setAttribute('preserveAspectRatio', original.getAttribute('preserveAspectRatio'));
+    }
+    return;
+  }
+
+  for (const prop of PINNED_HTML_PROPS) {
+    const val = computed[prop];
+    if (val !== undefined && val !== '') {
+      copy.style[prop] = val;
+    }
+  }
+
+  // Disable container-query re-evaluation and animations inside <foreignObject>
+  copy.style.containerType = 'normal';
+  copy.style.transform = 'none';
+  copy.style.transition = 'none';
+  copy.style.animation = 'none';
+
+  // Pin exact pixel box dimensions ONLY for fixed visual boxes (card slot, face,
+  // images, rounded icon badges, hairline dividers, and inset backdrops).
+  // For ALL text nodes & flex text containers, explicitly release width/height
+  // so html-to-image's copied pixel box can never wrap "Meena CM" or truncate
+  // "Eagle Vision Tech" inside <foreignObject> due to sub-pixel font rounding.
+  const isCardSlot = original.dataset?.exportSlot === 'true';
+  const isCardFace = original.classList?.contains('visiting-card-scene');
+  const isCardSide = Boolean(original.dataset?.cardSide);
+  const isAbsolute = computed.position === 'absolute';
+  const isMedia = tag === 'IMG';
+  const isTextEl = /^H[1-6]$|^P$|^SPAN$/.test(tag);
+  const isRoundedIcon =
+    !isMedia &&
+    tag === 'SPAN' &&
+    (computed.borderTopLeftRadius === '9999px' ||
+      (rect.width > 0 &&
+        rect.height > 0 &&
+        Math.abs(rect.width - rect.height) < 2 &&
+        parseFloat(computed.borderTopLeftRadius) >= rect.width * 0.45));
+  const isDecorativeRule =
+    original.getAttribute('aria-hidden') === 'true' && tag === 'SPAN';
+
+  if (
+    rect.width > 0 &&
+    rect.height > 0 &&
+    (isCardSlot || isCardFace || isCardSide || isAbsolute || isMedia || isRoundedIcon || isDecorativeRule)
+  ) {
+    copy.style.width = `${rect.width}px`;
+    copy.style.height = `${rect.height}px`;
+    if (isRoundedIcon) {
+      copy.style.minWidth = `${rect.width}px`;
+      copy.style.minHeight = `${rect.height}px`;
+      copy.style.overflow = 'visible';
+    }
+  } else if (isTextEl || (tag === 'DIV' && !isAbsolute)) {
+    copy.style.height = 'auto';
+    copy.style.minHeight = '0px';
+    copy.style.maxHeight = 'none';
+    copy.style.overflow = 'visible';
+
+    // Let full-width centered headings/designations span the card width cleanly
+    const isFullWidthText =
+      original.classList?.contains('w-full') ||
+      (rect.width > 0 && rect.width >= EXPORT_CARD_WIDTH * 0.72);
+    if (isFullWidthText && computed.display !== 'inline-flex') {
+      copy.style.width = '100%';
+    } else if (computed.display === 'inline-flex') {
+      copy.style.width = 'auto';
+      copy.style.whiteSpace = 'nowrap';
+    } else {
+      copy.style.width = 'auto';
+      copy.style.maxWidth = 'none';
+    }
+
+    // Never ellipsize company title or employee name on export
+    if (computed.textOverflow === 'ellipsis') {
+      copy.style.textOverflow = 'clip';
+    }
+  }
+
+  // Ensure inline-flex pills keep crisp horizontal centering with no unexpected wrap
+  if (computed.display === 'inline-flex') {
+    copy.style.whiteSpace = 'nowrap';
+    copy.style.flexShrink = '0';
+  }
+}
+
+function triggerDownload(dataUrl, filename) {
   const link = document.createElement('a');
-  link.href = url;
+  link.href = dataUrl;
   link.download = filename;
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Renders the EXACT SAME <VisitingCardFace /> React component used on the website
+ * inside a neutral, un-rotated, fixed-width offscreen container and captures it
+ * with pinned computed pixel styles so the exported PNG is visually identical to
+ * the live website preview across desktop, tablet, and mobile.
+ */
+async function captureLiveVisitingCardNode(renderElement, { width, height, backgroundColor }) {
+  const host = document.createElement('div');
+  host.setAttribute('aria-hidden', 'true');
+  host.style.position = 'fixed';
+  host.style.left = '-10000px';
+  host.style.top = '0';
+  host.style.width = `${width}px`;
+  host.style.height = height ? `${height}px` : 'auto';
+  host.style.pointerEvents = 'none';
+  host.style.opacity = '1';
+  host.style.transform = 'none';
+  host.style.zIndex = '-1';
+  host.style.margin = '0';
+  host.style.padding = '0';
+  host.style.background = 'transparent';
+  document.body.appendChild(host);
+
+  const root = createRoot(host);
+  try {
+    root.render(renderElement);
+    await nextFrames(3);
+
+    if (document.fonts && typeof document.fonts.ready?.then === 'function') {
+      await document.fonts.ready;
+    }
+
+    await inlineDomImages(host);
+    await waitForImages(host);
+    await nextFrames(2);
+
+    const target = host.firstElementChild || host;
+    const rect = target.getBoundingClientRect();
+    const captureWidth = Math.round(rect.width || width);
+    const captureHeight = Math.round(rect.height || height || EXPORT_CARD_HEIGHT);
+
+    const baseOptions = {
+      width: captureWidth,
+      height: captureHeight,
+      pixelRatio: EXPORT_PIXEL_RATIO,
+      backgroundColor,
+      cacheBust: false,
+      skipAutoScale: true,
+      waitForFonts: true,
+      preferredFontFormat: 'woff2',
+      stabilizationAttempts: 2,
+      onCloneNode: pinComputedPixelStyles,
+    };
+
+    try {
+      return await toPng(target, baseOptions);
+    } catch (fontErr) {
+      console.warn('[VisitingCardExport] Retrying PNG export with skipFonts:', fontErr);
+      return await toPng(target, { ...baseOptions, skipFonts: true });
+    }
+  } finally {
+    root.unmount();
+    host.remove();
+  }
+}
+
+function CardSideSlot({ card, companyName, side }) {
+  return createElement(
+    'div',
+    {
+      'data-export-slot': 'true',
+      style: {
+        width: `${EXPORT_CARD_WIDTH}px`,
+        height: `${EXPORT_CARD_HEIGHT}px`,
+        containerType: 'inline-size',
+        transform: 'none',
+        position: 'relative',
+        flexShrink: 0,
+      },
+    },
+    createElement(VisitingCardFace, {
+      card,
+      companyName,
+      side,
+      className: 'h-full w-full shadow-none',
+    })
+  );
+}
+
+/**
+ * Exports a single side ('front' or 'back') as a high-resolution 3x PNG (1680x960)
+ * rendered directly from the exact <VisitingCardFace /> component with transparent
+ * outer corners preserving the rounded card radius.
+ */
+export async function downloadVisitingCardSide(card, companyName, side = 'front') {
+  const safeCard = await inlineCardAssets(card);
+  const dataUrl = await captureLiveVisitingCardNode(
+    createElement(CardSideSlot, { card: safeCard, companyName, side }),
+    {
+      width: EXPORT_CARD_WIDTH,
+      height: EXPORT_CARD_HEIGHT,
+      backgroundColor: 'rgba(0, 0, 0, 0)',
+    }
+  );
+  const filename = `${makeSafeSlug(card?.manager_name)}-visiting-card-${side}.png`;
+  triggerDownload(dataUrl, filename);
+}
+
+/**
+ * Exports BOTH Front & Back sides together as a high-resolution 3x PNG sheet
+ * rendered directly from the live <VisitingCardFace /> React component —
+ * single source of truth, zero duplicate SVG/HTML templates.
+ */
+export async function downloadVisitingCardSheet(card, companyName) {
+  const safeCard = await inlineCardAssets(card);
+  const padX = 32;
+  const padY = 28;
+  const sheetWidth = EXPORT_CARD_WIDTH + padX * 2; // 624px => 1872px at 3x
+
+  const labelStyle = {
+    fontFamily: '"Plus Jakarta Sans", Inter, system-ui, sans-serif',
+    fontSize: '11px',
+    fontWeight: 700,
+    letterSpacing: '0.24em',
+    textTransform: 'uppercase',
+    color: '#d8b45a',
+    marginBottom: '10px',
+    lineHeight: 1.2,
+  };
+
+  const sheetElement = createElement(
+    'div',
+    {
+      style: {
+        width: `${sheetWidth}px`,
+        padding: `${padY}px ${padX}px`,
+        backgroundColor: '#0a1424',
+        boxSizing: 'border-box',
+        transform: 'none',
+      },
+    },
+    createElement('div', { style: labelStyle }, 'FRONT'),
+    createElement(CardSideSlot, { card: safeCard, companyName, side: 'front' }),
+    createElement(
+      'div',
+      { style: { ...labelStyle, marginTop: '24px' } },
+      'BACK'
+    ),
+    createElement(CardSideSlot, { card: safeCard, companyName, side: 'back' })
+  );
+
+  const dataUrl = await captureLiveVisitingCardNode(sheetElement, {
+    width: sheetWidth,
+    backgroundColor: '#0a1424',
+  });
+
+  const filename = `${makeSafeSlug(card?.manager_name)}-visiting-card-front-back.png`;
+  triggerDownload(dataUrl, filename);
 }

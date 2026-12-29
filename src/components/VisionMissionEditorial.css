@@ -1,0 +1,258 @@
+/* Scoped styles exclusively for the asymmetric Vision & Mission editorial band */
+.vm-editorial-band {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.vm-vision-panel {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: linear-gradient(135deg, #fbf9f4 0%, #f5f0e5 65%, #f9f6ef 100%);
+  color: #101e35;
+  transition: background-color 0.4s ease;
+}
+
+.vm-vision-panel::after {
+  content: '';
+  position: absolute;
+  inset: -30%;
+  pointer-events: none;
+  background: linear-gradient(115deg,
+      transparent 38%,
+      rgba(255, 255, 255, 0.55) 50%,
+      transparent 62%);
+  animation: vm-panel-sheen 12s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.vm-mission-panel {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background:
+    radial-gradient(65% 65% at 100% 0%, rgba(216, 180, 90, 0.16) 0%, rgba(216, 180, 90, 0) 68%),
+    radial-gradient(50% 60% at 0% 100%, rgba(36, 68, 110, 0.45) 0%, rgba(13, 27, 47, 0) 72%),
+    linear-gradient(148deg, #0d1b2f 0%, #142742 56%, #0b1729 100%);
+  color: #ffffff;
+}
+
+.vm-mission-panel::after {
+  content: '';
+  position: absolute;
+  inset: -30%;
+  pointer-events: none;
+  background: linear-gradient(115deg,
+      transparent 38%,
+      rgba(232, 198, 112, 0.12) 50%,
+      transparent 62%);
+  animation: vm-panel-sheen 14s ease-in-out infinite reverse;
+  will-change: transform, opacity;
+}
+
+@keyframes vm-panel-sheen {
+  0% {
+    transform: translate3d(-32%, 0, 0);
+    opacity: 0;
+  }
+
+  25% {
+    opacity: 0.75;
+  }
+
+  65% {
+    opacity: 0.45;
+  }
+
+  100% {
+    transform: translate3d(32%, 0, 0);
+    opacity: 0;
+  }
+}
+
+/* Smooth hover extension on editorial accent rules */
+.vm-accent-rule {
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vm-vision-panel:hover .vm-accent-rule,
+.vm-mission-panel:hover .vm-accent-rule {
+  width: 5.5rem;
+}
+
+/* Subtle gold vertical divider on desktop/tablet */
+.vm-divider-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: linear-gradient(to bottom,
+      transparent 0%,
+      #d8b45a 18%,
+      #f0dc9e 50%,
+      #d8b45a 82%,
+      transparent 100%);
+  transform-origin: top center;
+  box-shadow: 0 0 12px rgba(216, 180, 90, 0.45);
+  will-change: transform;
+}
+
+/* Subtle gold horizontal divider on mobile */
+.vm-divider-h {
+  height: 1.5px;
+  background: linear-gradient(to right,
+      transparent 0%,
+      #d8b45a 20%,
+      #f0dc9e 50%,
+      #d8b45a 80%,
+      transparent 100%);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+/* Compass needle gentle navigation swing */
+.vm-compass-needle {
+  transform-origin: 32px 32px;
+  animation: vm-needle-sway 7s ease-in-out infinite;
+}
+
+@keyframes vm-needle-sway {
+
+  0%,
+  100% {
+    transform: rotate(-14deg);
+  }
+
+  50% {
+    transform: rotate(12deg);
+  }
+}
+
+/* Compass outer subtle ring tick spin */
+.vm-compass-ring {
+  transform-origin: 32px 32px;
+  animation: vm-ring-turn 34s linear infinite;
+}
+
+@keyframes vm-ring-turn {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Target pulsing concentric aura */
+.vm-target-pulse {
+  transform-origin: 32px 32px;
+  animation: vm-target-breathe 4.2s ease-in-out infinite;
+}
+
+.vm-target-pulse--delay {
+  animation-delay: -1.8s;
+}
+
+@keyframes vm-target-breathe {
+
+  0%,
+  100% {
+    transform: scale(0.95);
+    opacity: 0.45;
+  }
+
+  50% {
+    transform: scale(1.06);
+    opacity: 0.92;
+  }
+}
+
+/* Luminous gold light bead gliding along the center vertical divider */
+.vm-divider-spark {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fff8e2 0%, #e6c873 60%, transparent 100%);
+  box-shadow: 0 0 14px rgba(230, 200, 115, 0.95);
+  animation: vm-spark-glide 5.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes vm-spark-glide {
+  0% {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+
+  20% {
+    opacity: 1;
+  }
+
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(190px);
+    opacity: 0;
+  }
+}
+
+/* Subtle animated corner rings replacing 01 and 02 */
+.vm-corner-motif {
+  position: absolute;
+  right: -28px;
+  top: -28px;
+  width: 148px;
+  height: 148px;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.vm-corner-spin {
+  transform-origin: 74px 74px;
+  animation: vm-ring-turn 22s linear infinite;
+}
+
+.vm-corner-spin--rev {
+  transform-origin: 74px 74px;
+  animation: vm-ring-turn 16s linear infinite reverse;
+}
+
+.vm-corner-pulse {
+  transform-origin: 74px 74px;
+  animation: vm-target-breathe 5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .vm-compass-needle,
+  .vm-compass-ring,
+  .vm-target-pulse,
+  .vm-vision-panel::after,
+  .vm-mission-panel::after,
+  .vm-divider-spark,
+  .vm-corner-spin,
+  .vm-corner-spin--rev,
+  .vm-corner-pulse {
+    animation: none !important;
+  }
+
+  .vm-divider-spark {
+    opacity: 0 !important;
+  }
+
+  .vm-accent-rule {
+    transition: none !important;
+  }
+}

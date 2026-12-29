@@ -1,400 +1,925 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
-import { ArrowDown, BadgeCheck, Building2, Download, Eye, FileSearch, Handshake, Info, Palette, Share2, ShieldCheck, Sparkles } from 'lucide-react';
-import { companyProfileResourceSections } from '../data/companyProfileResources';
+import {
+  AlertCircle,
+  ArrowLeft,
+  BookOpen,
+  Calendar,
+  ChevronRight,
+  Download,
+  Eye,
+  FileDown,
+  FileText,
+  HardDrive,
+  Info,
+  RefreshCw,
+} from 'lucide-react';
 import { PageMeta } from '../components/PageMeta';
 import { PageTransition } from '../components/PageTransition';
-import { Reveal } from '../components/Reveal';
-import { CinematicBackdrop, Eyebrow, ScrollProgress } from '../components/Cinematic';
-import { ResourceCard } from '../components/company-profile/ResourceCard';
-import { PdfPreviewModal } from '../components/company-profile/PdfPreviewModal';
+import { CompanyProfileViewerModal } from '../components/CompanyProfileViewerModal';
 import { useSiteData } from '../context/SiteDataContext';
 import { siteContent } from '../data/siteContent';
+import { pdfjsLib } from '../lib/pdfThumbnail';
 import { supabase } from '../lib/supabase';
+import { gsap } from '../lib/gsap';
+import { formatDisplayDate, formatFileSize } from '../lib/uploadLimits';
+import './CompanyProfileDownloadPage.css';
 
 const COMPANY_LABELS = {
   'eagle-groups': 'Eagle Groups',
-  ...Object.fromEntries(siteContent.companies.map((company) => [company.slug, company.name])),
+  ...Object.fromEntries(siteContent.companies.map((c) => [c.slug, c.name])),
 };
 
-function formatBytes(bytes = 0) {
-  if (!bytes) return 'File size not available';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+function makeFilename(title, ext = 'pdf') {
+  const base = (title || 'Eagle-Groups-Brochure')
+    .replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-+|-+$/g, '');
+  return `${base || 'Eagle-Groups-Brochure'}.${ext}`;
 }
 
-async function fileExists(path) {
-  if (/^https?:\/\//i.test(path)) return true;
-  try {
-    const response = await fetch(path, { method: 'HEAD', cache: 'no-store' });
-    if (!response.ok) return false;
-    const contentType = response.headers.get('content-type') || '';
-    // SPA hosts may return index.html for a missing static file.
-    return !contentType.includes('text/html');
-  } catch {
-    return false;
-  }
+/**
+ * Displays the real uploaded cover thumbnail OR streams & renders page 1
+ * of the actual PDF using PDF.js v6 with safe task cleanup.
+ */
+function BrochureCover({ coverUrl, pdfUrl, title, className = '', onPageCount }) {
+  const wrapRef = useRef(null);
+  const canvasRef = useRef(null);
+  const onPageCountRef = useRef(onPageCount);
+  onPageCountRef.current = onPageCount;
+  const [visible, setVisible] = useState(false);
+  const [state, setState] = useState(coverUrl ? 'image' : 'idle');
+
+  useEffect(() => {
+    setState(coverUrl ? 'image' : 'idle');
+  }, [coverUrl, pdfUrl]);
+
+  useEffect(() => {
+    if (coverUrl || !pdfUrl) return undefined;
+    const node = wrapRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return undefined;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: '180px' }
+    );
+    obs.observe(node);
+    return () => obs.disconnect();
+  }, [coverUrl, pdfUrl]);
+
+  useEffect(() => {
+    if (coverUrl || !visible || !pdfUrl) return undefined;
+    let cancelled = false;
+    let loaded = null;
+    setState('loading');
+
+    const task = pdfjsLib.getDocument({
+      url: pdfUrl,
+      withCredentials: false,
+      disableAutoFetch: true,
+      disableStream: false,
+    });
+
+    task.promise
+      .then(async (pdf) => {
+        if (cancelled) {
+          if (typeof pdf?.cleanup === 'function') Promise.resolve(pdf.cleanup()).catch(() => { });
+          if (typeof task.destroy === 'function') Promise.resolve(task.destroy()).catch(() => { });
+          return;
+        }
+        loaded = pdf;
+        onPageCountRef.current?.(pdf.numPages || 0);
+        const page = await pdf.getPage(1);
+        if (cancelled || !canvasRef.current) return;
+        const base = page.getViewport({ scale: 1 });
+        const scale = Math.min(1.6, 720 / base.width);
+        const viewport = page.getViewport({ scale });
+        const canvas = canvasRef.current;
+        canvas.width = Math.max(1, Math.round(viewport.width));
+        canvas.height = Math.max(1, Math.round(viewport.height));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        if (!cancelled) setState('canvas');
+      })
+      .catch(() => {
+        if (!cancelled) setState('fallback');
+      });
+
+    return () => {
+      cancelled = true;
+      if (loaded && typeof loaded.cleanup === 'function') {
+        Promise.resolve(loaded.cleanup()).catch(() => { });
+      }
+      if (typeof task.destroy === 'function') {
+        Promise.resolve(task.destroy()).catch(() => { });
+      }
+    };
+  }, [coverUrl, visible, pdfUrl]);
+
+  return (
+    <div
+      ref={wrapRef}
+      className={`relative overflow-hidden bg-gradient-to-br from-navy-900 via-[#1a3560] to-navy-950 ${className}`}
+    >
+      {state === 'image' && (
+        <img
+          src={coverUrl}
+          alt={`${title} cover`}
+          loading="lazy"
+          onError={() => setState('idle')}
+          className="h-full w-full object-cover object-top"
+        />
+      )}
+
+      {!coverUrl && (
+        <canvas
+          ref={canvasRef}
+          aria-label={`${title} first page`}
+          className={`h-full w-full object-cover object-top transition-opacity duration-300 ${state === 'canvas' ? 'opacity-100' : 'opacity-0'
+            }`}
+        />
+      )}
+
+      {state === 'loading' && (
+        <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-slate-200 via-slate-100 to-slate-200" />
+      )}
+
+      {(state === 'fallback' || (state === 'idle' && !coverUrl)) && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white">
+          <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-gold-400/50 bg-gold-500/15 text-gold-300 shadow-lg">
+            <FileText className="h-8 w-8" aria-hidden="true" />
+          </span>
+          <span className="mt-3 text-[0.68rem] font-bold uppercase tracking-[0.2em] text-gold-300">
+            Corporate Brochure PDF
+          </span>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function CompanyProfileDownloadPage() {
-  const { brochures } = useSiteData();
-  const resourceSections = useMemo(() => {
-    const uploadedBrochures = (brochures || []).map((brochure) => ({
-      id: `brochure-${brochure.id}`,
-      brochureId: brochure.id,
-      title: brochure.title,
-      description: `${COMPANY_LABELS[brochure.company_slug] || brochure.company_slug} brochure uploaded from the Eagle Groups admin panel.`,
-      fileType: 'PDF',
-      fileSize: formatBytes(brochure.file_size_bytes),
-      previewPath: brochure.public_url,
-      downloadPath: brochure.public_url,
-      downloadFilename: `${brochure.title.replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '') || 'Eagle-Groups-Brochure'}.pdf`,
-      thumbnail: '/downloads/thumbnails/corporate-brochure-placeholder.svg',
-      thumbnailAlt: `${brochure.title} PDF brochure`,
-      companyLabel: COMPANY_LABELS[brochure.company_slug] || brochure.company_slug,
-      downloadCount: brochure.download_count || 0,
-      isAvailable: Boolean(brochure.public_url),
-    }));
-
-    return companyProfileResourceSections.map((section) =>
-      section.id === 'corporate-brochure' && uploadedBrochures.length > 0
-        ? { ...section, resources: uploadedBrochures }
-        : section
-    );
-  }, [brochures]);
-
-  const [previewResource, setPreviewResource] = useState(null);
+  const { brochures, presentations, brochuresError, loading, refreshSiteData } = useSiteData();
+  const [viewerDoc, setViewerDoc] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [busyAction, setBusyAction] = useState('');
-  const previewTriggerRef = useRef(null);
+  const [detectedPages, setDetectedPages] = useState({});
+  const triggerRef = useRef(null);
 
-  const showMissingMessage = useCallback((resource, action) => {
-    setStatusMessage(
-      `Sorry, the ${action} file for “${resource.title.replace('[Placeholder] ', '')}” is not available yet. Please check back later or contact Eagle Groups for assistance.`
-    );
+  const heroRef = useRef(null);
+  const heroBgRef = useRef(null);
+  const heroContentRef = useRef(null);
+  const heroRuleRef = useRef(null);
+  const showcaseRef = useRef(null);
+  const mockupRef = useRef(null);
+  const mockupFloatRef = useRef(null);
+  const panelRef = useRef(null);
+  const cardsGridRef = useRef(null);
+
+  // Only real, published documents from Supabase
+  const realDocs = useMemo(() => {
+    const pdfs = (brochures || [])
+      .filter(
+        (b) =>
+          b.company_slug !== 'escalation-matrix' &&
+          b.company_slug !== '3d-company-profile' &&
+          b.is_published !== false &&
+          Boolean(b.public_url)
+      )
+      .slice()
+      .sort((a, b) => {
+        if (Boolean(b.is_featured) !== Boolean(a.is_featured)) return b.is_featured ? 1 : -1;
+        const diff = (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0);
+        if (diff !== 0) return diff;
+        return new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0);
+      })
+      .map((b) => ({
+        key: `brochure-${b.id}`,
+        brochureId: b.id,
+        category: b.category || 'Corporate Brochure',
+        title: b.title,
+        companyLabel: COMPANY_LABELS[b.company_slug] || 'Eagle Groups',
+        description:
+          b.description?.trim() ||
+          `Official ${b.category || 'brochure'} published by Eagle Groups covering our capabilities, services, and group overview.`,
+        coverUrl: b.cover_image_url || '',
+        pdfUrl: b.public_url,
+        downloadUrl: b.public_url,
+        filename: makeFilename(b.title, 'pdf'),
+        fileSizeBytes: b.file_size_bytes || 0,
+        pageCount: Number(b.page_count) || 0,
+        updatedAt: b.updated_at || b.created_at,
+        fileType: 'PDF',
+        isPdfPreviewable: true,
+        raw: b,
+      }));
+
+    const decks = (presentations || [])
+      .filter((p) => p.is_published !== false && p.is_public !== false && Boolean(p.public_url))
+      .map((p) => {
+        const ext = (p.file_format || 'pdf').toLowerCase().replace(/^\./, '');
+        const previewUrl = p.preview_pdf_url || (ext === 'pdf' ? p.public_url : '');
+        return {
+          key: `presentation-${p.id}`,
+          brochureId: null,
+          category: 'Presentation',
+          title: p.title,
+          companyLabel: p.company_name || COMPANY_LABELS[p.company_slug] || 'Eagle Groups',
+          description:
+            p.description?.trim() ||
+            `Official presentation deck from ${p.company_name || 'Eagle Groups'}.`,
+          coverUrl: p.cover_image_url || '',
+          pdfUrl: previewUrl,
+          downloadUrl: p.public_url,
+          filename: p.original_file_name || makeFilename(p.title, ext),
+          fileSizeBytes: p.file_size_bytes || 0,
+          pageCount: 0,
+          updatedAt: p.updated_at || p.created_at,
+          fileType: ext.toUpperCase(),
+          isPdfPreviewable: Boolean(previewUrl),
+          raw: {
+            id: p.id,
+            title: p.title,
+            category: 'Presentation',
+            public_url: previewUrl,
+            file_size_bytes: p.file_size_bytes || 0,
+          },
+        };
+      });
+
+    return [...pdfs, ...decks];
+  }, [brochures, presentations]);
+
+  const featuredDoc = realDocs[0] || null;
+  const additionalDocs = realDocs.slice(1);
+
+  const handlePreview = useCallback((item, buttonEl) => {
+    triggerRef.current = buttonEl || null;
+    setStatusMessage('');
+    if (!item?.isPdfPreviewable || !item?.pdfUrl) {
+      setStatusMessage(
+        `In-browser preview is not available for “${item?.title || 'this file'}”. Use Download to open the original ${item?.fileType || 'document'}.`
+      );
+      return;
+    }
+    setViewerDoc(item.raw);
   }, []);
 
-  const handlePreview = useCallback(
-    async (resource, triggerElement) => {
-      previewTriggerRef.current = triggerElement || null;
-      setStatusMessage('');
-      if (!resource.isAvailable || !resource.previewPath) {
-        showMissingMessage(resource, 'preview');
-        return;
+  const handleDownload = useCallback(async (item) => {
+    const url = item?.downloadUrl || item?.public_url;
+    if (!url) {
+      setStatusMessage('Sorry, this document is not available for download right now.');
+      return;
+    }
+    const key = item.key || item.id;
+    setBusyAction(key);
+    setStatusMessage('');
+    try {
+      const filename = item.filename || makeFilename(item.title, 'pdf');
+      if (item.brochureId || item.id) {
+        supabase
+          .rpc('increment_brochure_download', { target_id: item.brochureId || item.id })
+          .then(({ error }) => {
+            if (error) console.warn('[Brochure Download Counter Error]', error);
+          });
       }
-
-      setBusyAction(`${resource.id}:preview`);
-      const exists = await fileExists(resource.previewPath);
-      setBusyAction('');
-      if (!exists) {
-        showMissingMessage(resource, 'preview');
-        return;
-      }
-      setPreviewResource(resource);
-    },
-    [showMissingMessage]
-  );
-
-  const handleDownload = useCallback(
-    async (resource) => {
-      setStatusMessage('');
-      if (!resource.isAvailable || !resource.downloadPath) {
-        showMissingMessage(resource, 'download');
-        return;
-      }
-
-      setBusyAction(`${resource.id}:download`);
-      const exists = await fileExists(resource.downloadPath);
-      setBusyAction('');
-      if (!exists) {
-        showMissingMessage(resource, 'download');
-        return;
-      }
-
-      if (resource.brochureId) {
-        supabase.rpc('increment_brochure_download', { target_id: resource.brochureId }).then(() => {});
-      }
+      const sep = url.includes('?') ? '&' : '?';
       const link = document.createElement('a');
-      link.href = resource.brochureId
-        ? `${resource.downloadPath}?download=${encodeURIComponent(resource.downloadFilename)}`
-        : resource.downloadPath;
-      link.download = resource.downloadFilename || '';
+      link.href = `${url}${sep}download=${encodeURIComponent(filename)}`;
+      link.download = filename;
+      link.rel = 'noopener';
       document.body.appendChild(link);
       link.click();
       link.remove();
-      setStatusMessage(`Your download of “${resource.title}” has started.`);
-    },
-    [showMissingMessage]
-  );
-
-  const allResources = resourceSections.flatMap((section) => section.resources);
-  const availableResources = allResources.filter((resource) => resource.isAvailable);
-  const brochureSection = resourceSections.find((section) => section.id === 'corporate-brochure');
-  const featuredResource =
-    brochureSection?.resources.find((resource) => resource.isAvailable) ||
-    availableResources[0] ||
-    brochureSection?.resources[0] ||
-    allResources[0];
-
-  const handleShare = useCallback(async (resource) => {
-    const shareUrl = resource?.isAvailable && resource.downloadPath
-      ? resource.downloadPath
-      : window.location.href;
-    const shareData = {
-      title: resource?.title?.replace('[Placeholder] ', '') || 'Eagle Group Company Brochure',
-      text: 'Discover more about Eagle Group, our vision, services and group companies.',
-      url: shareUrl,
-    };
-    try {
-      if (navigator.share) {
-        await navigator.share(shareData);
-        setStatusMessage('Brochure share options opened.');
-      } else {
-        await navigator.clipboard.writeText(shareUrl);
-        setStatusMessage('Brochure link copied. You can now paste and share it.');
-      }
-    } catch (error) {
-      if (error?.name !== 'AbortError') {
-        setStatusMessage('Sharing could not be completed. Please copy the page link from your browser and share it.');
-      }
+      setStatusMessage(`Download started: “${filename}”.`);
+    } catch {
+      setStatusMessage(`Unable to download “${item.title}”. Please try again later.`);
+    } finally {
+      setBusyAction('');
     }
   }, []);
-  const shouldReduceMotion = useReducedMotion();
-  const { scrollY } = useScroll();
-  const documentY = useTransform(scrollY, [0, 650], [0, shouldReduceMotion ? 0 : -54]);
-  const documentRotate = useTransform(scrollY, [0, 650], [-4, shouldReduceMotion ? -4 : 2]);
+
+  // GSAP + ScrollTrigger choreography (DOM Element scope, reversible, reduced-motion safe)
+  useEffect(() => {
+    const heroEl = heroRef.current;
+    if (!heroEl) return undefined;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return undefined;
+
+    const mm = gsap.matchMedia();
+
+    mm.add(
+      {
+        desktop: '(min-width: 768px) and (prefers-reduced-motion: no-preference)',
+        mobile: '(max-width: 767px) and (prefers-reduced-motion: no-preference)',
+      },
+      (context) => {
+        const { desktop } = context.conditions;
+
+        // Hero background parallax (heading fade-up & 3D brochure animations run cleanly in CSS)
+        if (heroRuleRef.current) {
+          gsap.fromTo(
+            heroRuleRef.current,
+            { scaleX: 0, transformOrigin: 'left center' },
+            { scaleX: 1, duration: 0.85, ease: 'power3.out', clearProps: 'transform' }
+          );
+        }
+        if (heroBgRef.current) {
+          gsap.fromTo(
+            heroBgRef.current,
+            { yPercent: -4, scale: 1.08 },
+            {
+              yPercent: 10,
+              scale: 1.02,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: heroEl,
+                start: 'top top',
+                end: 'bottom top',
+                scrub: 0.75,
+              },
+            }
+          );
+        }
+
+        // Information panel slides in gently from right
+        if (showcaseRef.current && panelRef.current) {
+          gsap.fromTo(
+            panelRef.current,
+            { x: desktop ? 24 : 10, y: 12 },
+            {
+              x: 0,
+              y: 0,
+              ease: 'power2.out',
+              scrollTrigger: {
+                trigger: showcaseRef.current,
+                start: 'top 88%',
+                end: 'top 42%',
+                scrub: 0.7,
+              },
+            }
+          );
+        }
+
+        // Additional document cards staggered reversible entrance
+        if (cardsGridRef.current) {
+          gsap.fromTo(
+            Array.from(cardsGridRef.current.children),
+            { y: 24 },
+            {
+              y: 0,
+              duration: 0.65,
+              stagger: 0.09,
+              ease: 'power2.out',
+              scrollTrigger: {
+                trigger: cardsGridRef.current,
+                start: 'top 88%',
+                toggleActions: 'play none none reverse',
+              },
+            }
+          );
+        }
+      },
+      heroEl
+    );
+
+    return () => {
+      mm.revert();
+    };
+  }, [featuredDoc?.key, additionalDocs.length]);
+
+  const featuredPages =
+    featuredDoc?.pageCount > 0 ? featuredDoc.pageCount : detectedPages[featuredDoc?.key] || 0;
 
   return (
     <PageTransition>
       <PageMeta
-        title="Our Company Brochure — Eagle Group"
-        description="Discover more about Eagle Group, our vision, services and group companies. Preview, download, and share our company brochure."
+        title="Brochure — Eagle Groups"
+        description="Explore our company brochure. Discover Eagle Groups, our vision, companies, services and achievements."
       />
-      <ScrollProgress />
 
-      <section className="relative overflow-hidden bg-navy-950 pb-24 pt-36 text-white lg:pb-28 lg:pt-40">
-        <CinematicBackdrop image="/images/hero-corporate.jpg" />
-        <motion.div
-          initial={shouldReduceMotion ? false : { opacity: 0, y: 34 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-10 mx-auto max-w-5xl px-6 text-center lg:px-10"
+      {/* 1. PREMIUM FULL-WIDTH ANIMATED HERO BANNER (matching approved reference) */}
+      <section
+        ref={heroRef}
+        className="brochure-hero-section pb-16 pt-28 text-white sm:pb-20 sm:pt-32 lg:pb-20 lg:pt-32"
+      >
+        {/* Dramatic skyscraper backdrop */}
+        <img
+          ref={heroBgRef}
+          src="/images/hero-corporate.jpg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-52 mix-blend-luminosity will-change-transform"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(96deg,rgba(18,40,68,0.82)_0%,rgba(28,58,92,0.62)_42%,rgba(44,82,124,0.36)_72%,rgba(68,108,150,0.22)_100%)]"
+        />
+        {/* Animated upper-right skylight & subtle gold sweep */}
+        <div aria-hidden="true" className="brochure-hero-skylight" />
+        <div aria-hidden="true" className="brochure-hero-floor" />
+        <div aria-hidden="true" className="brochure-hero-sweep" />
+
+        {/* Sweeping sculptural gold ribbons (bottom-left accent & smooth right crescent) */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1440 520"
+          preserveAspectRatio="none"
+          className="brochure-ribbon-arc pointer-events-none absolute inset-0 h-full w-full"
         >
-          <div className="flex justify-center"><Eyebrow>Eagle Group</Eyebrow></div>
-          <h1 className="mt-6 font-display text-5xl font-black leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
-            Our Company <span className="bg-gradient-to-r from-gold-300 via-gold-500 to-gold-700 bg-clip-text text-transparent">Brochure</span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-3xl text-base leading-relaxed text-slate-200 sm:text-lg">
-            Discover more about Eagle Group, our vision, services and group companies.
-          </p>
-          <a href="#brochure-showcase" className="mt-9 inline-flex items-center gap-2 rounded-full bg-gold-500 px-6 py-3.5 text-sm font-black text-navy-950 shadow-xl shadow-gold-500/20 transition hover:-translate-y-0.5 hover:bg-gold-400">
-            View Brochure <ArrowDown className="h-4 w-4" aria-hidden="true" />
-          </a>
-        </motion.div>
-        <svg className="pointer-events-none absolute inset-x-0 bottom-0 h-20 w-full sm:h-24" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 78 C240 20 480 112 720 66 C960 20 1200 96 1440 42 L1440 120 L0 120 Z" fill="#f5f7fa" />
-          <path d="M0 78 C240 20 480 112 720 66 C960 20 1200 96 1440 42" fill="none" stroke="#d0ac51" strokeWidth="4" />
+          <defs>
+            <linearGradient id="brochureGoldCorner" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#F7E6B0" />
+              <stop offset="55%" stopColor="#D8B256" />
+              <stop offset="100%" stopColor="#9E7822" />
+            </linearGradient>
+          </defs>
+          {/* Bottom-left diagonal gold wedge */}
+          <path d="M 0 448 L 284 520 L 0 520 Z" fill="url(#brochureGoldCorner)" opacity="0.92" />
+          {/* Smooth sweeping right crescent gold ribbon */}
+          <path
+            d="M 1298 520 C 1358 386, 1404 218, 1422 0 L 1440 0 C 1426 226, 1384 396, 1326 520 Z"
+            fill="url(#brochureGoldCorner)"
+            opacity="0.94"
+          />
+          <path
+            d="M 1264 520 C 1332 396, 1382 224, 1410 0 L 1416 0 C 1388 228, 1338 400, 1272 520 Z"
+            fill="url(#brochureGoldCorner)"
+            opacity="0.45"
+          />
         </svg>
-      </section>
 
-      <section id="brochure-showcase" className="relative scroll-mt-24 overflow-hidden bg-surface-muted py-16 lg:py-24">
-        <div className="pointer-events-none absolute -left-40 top-16 h-96 w-96 rounded-full bg-gold-500/10 blur-3xl" aria-hidden="true" />
-        <div className="pointer-events-none absolute -right-40 bottom-10 h-96 w-96 rounded-full bg-navy-900/10 blur-3xl" aria-hidden="true" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-6 lg:grid-cols-2 lg:px-10">
-          <Reveal y={42}>
-            <div className="relative mx-auto max-w-2xl [perspective:1800px]" aria-label="Open-book brochure preview">
-              <div className="absolute inset-x-10 bottom-2 h-16 rounded-full bg-navy-950/30 blur-2xl" aria-hidden="true" />
-              <motion.div
-                style={{ y: documentY, rotate: documentRotate }}
-                className="relative grid aspect-[1.45/1] grid-cols-2 overflow-hidden rounded-[1.6rem] bg-white shadow-[0_45px_80px_-35px_rgba(10,20,36,0.65)] ring-1 ring-navy-900/15 [transform-style:preserve-3d]"
-              >
-                <div className="relative overflow-hidden border-r border-navy-900/15 bg-white [transform:rotateY(7deg)] [transform-origin:right_center]">
-                  {featuredResource?.isAvailable && featuredResource.previewPath ? (
-                    <iframe
-                      src={`${featuredResource.previewPath}#page=1&toolbar=0&navpanes=0&scrollbar=0`}
-                      title={`${featuredResource.title} first page`}
-                      className="pointer-events-none h-full w-full border-0"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <img src={featuredResource?.thumbnail} alt={featuredResource?.thumbnailAlt || 'Eagle Group brochure cover'} className="h-full w-full object-cover" />
-                  )}
-                  <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-navy-950/25 to-transparent" aria-hidden="true" />
-                </div>
-                <div className="relative overflow-hidden bg-white [transform:rotateY(-7deg)] [transform-origin:left_center]">
-                  {featuredResource?.isAvailable && featuredResource.previewPath ? (
-                    <iframe
-                      src={`${featuredResource.previewPath}#page=2&toolbar=0&navpanes=0&scrollbar=0`}
-                      title={`${featuredResource.title} second page`}
-                      className="pointer-events-none h-full w-full border-0"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="flex h-full flex-col items-center justify-center bg-[linear-gradient(145deg,#ffffff,#eef2f7)] px-8 text-center">
-                      <img src="/eagle-crest.png" alt="Eagle Group logo" className="h-20 w-20 object-contain" />
-                      <p className="mt-5 font-display text-2xl font-black text-navy-900">Eagle Group</p>
-                      <p className="mt-2 text-xs font-bold uppercase tracking-[0.2em] text-gold-700">Company Profile Brochure</p>
-                      <p className="mt-5 max-w-xs text-sm leading-relaxed text-ink-secondary">
-                        The actual brochure PDF will appear here automatically after it is uploaded and published from the admin panel.
-                      </p>
-                    </div>
-                  )}
-                  <div className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-navy-950/25 to-transparent" aria-hidden="true" />
-                </div>
-                <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-gold-500/70 shadow-[0_0_18px_rgba(208,172,81,0.8)]" aria-hidden="true" />
-              </motion.div>
-              <div className="absolute -bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-gold-500/40 bg-navy-950 px-5 py-3 text-xs font-black uppercase tracking-[0.16em] text-gold-300 shadow-2xl">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                {featuredResource?.isAvailable ? 'Actual Brochure PDF' : 'Brochure Coming Soon'}
+        <div className="relative z-10 mx-auto max-w-7xl px-6 lg:px-10">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-8">
+            {/* LEFT COLUMN: Copy & Pill CTAs */}
+            <div ref={heroContentRef} className="lg:col-span-7">
+              <div className="brochure-fade-up brochure-fade-up--1">
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-white/8 px-4 py-1.5 text-xs font-semibold tracking-[0.02em] text-white backdrop-blur-sm transition-all duration-300 hover:border-gold-400 hover:bg-white/15 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  Back to Home
+                </Link>
               </div>
-            </div>
-          </Reveal>
 
-          <Reveal delay={0.1} y={34}>
-            <Eyebrow light={false}>Eagle Group</Eyebrow>
-            <h2 className="mt-4 font-display text-4xl font-black tracking-tight text-navy-900 sm:text-5xl">Company Profile Brochure</h2>
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-secondary sm:text-lg">
-              {featuredResource?.isAvailable
-                ? featuredResource.description
-                : 'Discover more about Eagle Group, our vision, services and group companies in one premium corporate brochure.'}
-            </p>
-
-            <div className="mt-8 grid gap-4 sm:grid-cols-2">
-              {[
-                [FileSearch, 'Detailed Information', 'Vision, services, and group companies in one document.'],
-                [Palette, 'Premium Design', 'A polished corporate presentation for clients and partners.'],
-                [Download, 'Easy Download', 'Preview online or download the PDF in one click.'],
-                [Share2, 'Share Brochure', 'Share the brochure link with your team or clients.'],
-              ].map(([Icon, title, description]) => (
-                <div key={title} className="rounded-3xl border border-line-subtle bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-gold-500/60 hover:shadow-xl">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-navy-900 text-gold-400">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <h3 className="mt-4 font-display text-base font-black text-navy-900">{title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">{description}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-8 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => featuredResource && handleDownload(featuredResource)}
-                disabled={Boolean(busyAction)}
-                className="inline-flex items-center gap-2 rounded-full bg-gold-500 px-7 py-4 text-sm font-black text-navy-950 shadow-xl shadow-gold-500/25 transition hover:-translate-y-0.5 hover:bg-gold-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-600 disabled:cursor-wait disabled:opacity-60"
-              >
-                <Download className="h-5 w-5" aria-hidden="true" />
-                {busyAction === `${featuredResource?.id}:download` ? 'Checking…' : 'Download Brochure'}
-              </button>
-              <button
-                type="button"
-                onClick={(event) => featuredResource && handlePreview(featuredResource, event.currentTarget)}
-                disabled={Boolean(busyAction)}
-                className="inline-flex items-center gap-2 rounded-full border border-navy-900 bg-white px-6 py-4 text-sm font-black text-navy-900 transition hover:-translate-y-0.5 hover:border-gold-500 hover:bg-gold-500/10 disabled:cursor-wait disabled:opacity-60"
-              >
-                <Eye className="h-5 w-5" aria-hidden="true" /> Preview
-              </button>
-              <button
-                type="button"
-                onClick={() => handleShare(featuredResource)}
-                className="inline-flex items-center gap-2 rounded-full border border-line-subtle bg-white px-6 py-4 text-sm font-black text-navy-900 transition hover:-translate-y-0.5 hover:border-gold-500 hover:bg-gold-500/10"
-              >
-                <Share2 className="h-5 w-5" aria-hidden="true" /> Share Brochure
-              </button>
-            </div>
-            {featuredResource && (
-              <p className="mt-4 text-xs font-bold uppercase tracking-[0.14em] text-slate-500">
-                {featuredResource.fileType} · {featuredResource.fileSize}
-                {featuredResource.companyLabel ? ` · ${featuredResource.companyLabel}` : ''}
-              </p>
-            )}
-          </Reveal>
-        </div>
-
-        <div className="relative mx-auto mt-20 max-w-7xl px-6 lg:px-10">
-          <Reveal className="grid overflow-hidden rounded-[2rem] bg-navy-950 text-white shadow-2xl md:grid-cols-3">
-            {[
-              [ShieldCheck, 'Quality Assurance', 'Professional standards across every Eagle Group company.'],
-              [Handshake, 'Trusted Partner', 'A dependable corporate partner for clients and communities.'],
-              [BadgeCheck, 'Building a Better Future', 'Growing with vision, service, and long-term value.'],
-            ].map(([Icon, title, description], index) => (
-              <div key={title} className={`p-7 text-center sm:p-9 ${index > 0 ? 'border-t border-white/10 md:border-l md:border-t-0' : ''}`}>
-                <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-gold-500/50 bg-gold-500/10 text-gold-400">
-                  <Icon className="h-7 w-7" aria-hidden="true" />
+              <div className="brochure-fade-up brochure-fade-up--2 mt-7 flex items-center gap-3">
+                <span
+                  ref={heroRuleRef}
+                  className="h-[2px] w-11 bg-gradient-to-r from-[#F3E2AE] to-[#C69A38] will-change-transform"
+                  aria-hidden="true"
+                />
+                <span className="font-display text-[11px] font-bold uppercase tracking-[0.26em] text-[#E6C873]">
+                  Eagle Groups · Corporate Brochure
                 </span>
-                <h3 className="mt-4 font-display text-lg font-black">{title}</h3>
-                <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-slate-300">{description}</p>
               </div>
-            ))}
-          </Reveal>
-        </div>
-      </section>
 
-      <section id="brochure-library" className="relative overflow-hidden bg-surface-muted py-16 lg:py-24">
-        <div className="pointer-events-none absolute -right-40 top-20 h-96 w-96 rounded-full bg-gold-500/10 blur-3xl" aria-hidden="true" />
-        <div className="relative mx-auto max-w-7xl px-6 lg:px-10">
-          <Reveal className="max-w-3xl">
-            <Eyebrow light={false}>Document Library</Eyebrow>
-            <h2 className="mt-4 font-display text-4xl font-black tracking-tight text-navy-900 sm:text-5xl">Brochures &amp; company resources</h2>
-            <p className="mt-4 text-base leading-relaxed text-ink-secondary sm:text-lg">
-              Published brochures uploaded from the Eagle Groups admin panel appear here automatically.
-            </p>
-          </Reveal>
+              <h1 className="brochure-fade-up brochure-fade-up--3 mt-4 font-display text-4xl font-extrabold leading-[1.06] tracking-[-0.025em] text-white drop-shadow-[0_2px_18px_rgba(2,10,22,0.45)] sm:text-5xl lg:text-[3.7rem]">
+                Explore Our{' '}
+                <span className="brochure-gold-italic font-editorial italic font-semibold tracking-normal">
+                  Company Brochure
+                </span>
+              </h1>
 
-          <nav aria-label="Brochure collections" className="sticky top-24 z-30 mt-10 flex gap-2 overflow-x-auto rounded-full border border-line-subtle bg-white/90 p-2 shadow-lg shadow-navy-900/5 backdrop-blur">
-            {resourceSections.map((section) => (
-              <a key={section.id} href={`#${section.id}`} className="whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-black uppercase tracking-[0.12em] text-navy-900 transition hover:bg-navy-900 hover:text-gold-300">
-                {section.title}
-              </a>
-            ))}
-          </nav>
+              <p className="brochure-fade-up brochure-fade-up--4 mt-5 max-w-xl text-base leading-[1.68] text-[#E2ECF5] sm:text-[1.08rem]">
+                Discover Eagle Groups, our vision, companies, services and achievements through our
+                corporate brochure.
+              </p>
 
-          {statusMessage && (
-            <div role="status" aria-live="polite" className="mt-8 flex items-start gap-3 rounded-2xl border border-gold-500/40 bg-amber-50 px-5 py-4 text-sm font-medium leading-relaxed text-navy-900 shadow-sm">
-              <Info className="mt-0.5 h-5 w-5 shrink-0 text-gold-700" aria-hidden="true" />
-              <p>{statusMessage}</p>
+              {/* Hero CTA Buttons matching approved reference */}
+              <div className="brochure-fade-up brochure-fade-up--5 mt-8 flex flex-col gap-3.5 sm:flex-row sm:flex-wrap sm:items-center">
+                <button
+                  type="button"
+                  disabled={loading || !featuredDoc}
+                  onClick={(e) => handlePreview(featuredDoc, e.currentTarget)}
+                  className="brochure-cta inline-flex items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-[#F5E2A6] via-[#D8B45A] to-[#C39732] px-6 py-3 font-display text-sm font-bold text-[#07182E] shadow-[0_14px_30px_-8px_rgba(216,180,90,0.58)] hover:-translate-y-0.5 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                  <span>Preview Brochure</span>
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-[#07182E]/45">
+                    <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={loading || !featuredDoc || busyAction === featuredDoc?.key}
+                  onClick={() => handleDownload(featuredDoc)}
+                  className="brochure-cta inline-flex items-center justify-center gap-2.5 rounded-full border border-white/45 bg-white/6 px-6 py-3 font-display text-sm font-semibold text-white backdrop-blur-sm hover:-translate-y-0.5 hover:border-gold-300 hover:bg-white hover:text-[#07182E] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  <span>{busyAction === featuredDoc?.key ? 'Starting…' : 'Download Brochure'}</span>
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-current/55">
+                    <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                  </span>
+                </button>
+              </div>
             </div>
-          )}
 
-          <div className="mt-16 space-y-24">
-            {resourceSections.map((section, sectionIndex) => (
-              <section key={section.id} id={section.id} aria-labelledby={`${section.id}-heading`} className="scroll-mt-40">
-                <div className="grid items-end gap-6 lg:grid-cols-[1fr_auto]">
-                  <Reveal>
-                    <Eyebrow light={false}>Collection {String(sectionIndex + 1).padStart(2, '0')}</Eyebrow>
-                    <h2 id={`${section.id}-heading`} className="mt-3 font-display text-3xl font-black tracking-tight text-navy-900 sm:text-4xl">{section.title}</h2>
-                    <p className="mt-3 max-w-3xl text-base leading-relaxed text-ink-secondary">{section.description}</p>
-                  </Reveal>
-                  <Reveal delay={0.08} className="hidden lg:block">
-                    <span className="font-display text-7xl font-black leading-none text-navy-900/8">{String(sectionIndex + 1).padStart(2, '0')}</span>
-                  </Reveal>
-                </div>
+            {/* RIGHT COLUMN: Animated Floating 3D Brochure Book + Glowing Golden Rings */}
+            <div className="brochure-hero-stage lg:col-span-5">
+              {/* Warm golden floor glow & soft reflection */}
+              <div aria-hidden="true" className="brochure-base-glow" />
+              <div aria-hidden="true" className="brochure-floor-reflection" />
 
-                <div className="mt-9 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-                  {section.resources.map((resource, index) => (
-                    <Reveal key={resource.id} delay={index * 0.08} y={34} className="h-full">
-                      <ResourceCard resource={resource} onPreview={handlePreview} onDownload={handleDownload} busyAction={busyAction} />
-                    </Reveal>
-                  ))}
+              {/* Swirling luminous golden energy rings */}
+              <div aria-hidden="true" className="brochure-energy-rings">
+                <div className="brochure-energy-ring brochure-energy-ring--1">
+                  <span className="brochure-halo-dot" />
                 </div>
-              </section>
-            ))}
+                <div className="brochure-energy-ring brochure-energy-ring--2">
+                  <span className="brochure-halo-dot" />
+                </div>
+                <div className="brochure-energy-ring brochure-energy-ring--3" />
+              </div>
+
+              {/* Subtle rising gold particles */}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-8 h-32">
+                <span className="brochure-spark" style={{ left: '22%', bottom: '8%', width: '4px', height: '4px', animationDelay: '0s' }} />
+                <span className="brochure-spark" style={{ left: '38%', bottom: '4%', width: '3px', height: '3px', animationDelay: '1.2s' }} />
+                <span className="brochure-spark" style={{ left: '54%', bottom: '10%', width: '5px', height: '5px', animationDelay: '2.1s' }} />
+                <span className="brochure-spark" style={{ left: '68%', bottom: '6%', width: '3.5px', height: '3.5px', animationDelay: '0.7s' }} />
+                <span className="brochure-spark" style={{ left: '78%', bottom: '12%', width: '4px', height: '4px', animationDelay: '2.9s' }} />
+              </div>
+
+              {/* Floating, gently rotating 3D Company Profile hardcover book */}
+              <div className="brochure-hero-book-enter">
+                <div className="brochure-hero-book-float">
+                  <button
+                    type="button"
+                    onClick={(e) => featuredDoc && handlePreview(featuredDoc, e.currentTarget)}
+                    aria-label={featuredDoc ? `Preview ${featuredDoc.title}` : 'Eagle Groups Company Profile'}
+                    className="brochure-hero-book-tilt cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-4 focus-visible:ring-offset-[#162f4f]"
+                  >
+                    <div className="brochure-hbook-front flex flex-col items-center justify-between px-5 py-6 text-center">
+                      <p className="font-display text-[10px] font-bold uppercase tracking-[0.26em] text-[#F0DC9E]">
+                        Eagle Groups
+                      </p>
+
+                      <div className="flex flex-col items-center">
+                        <div className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-[#E6C873]/75 bg-white p-2 shadow-[0_0_26px_rgba(240,208,120,0.45)] sm:h-24 sm:w-24">
+                          <img
+                            src="/eagle-crest.png"
+                            alt="Eagle Groups crest"
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
+                        <p className="mt-4 font-display text-xl font-extrabold leading-tight tracking-tight text-white">
+                          Company Profile
+                        </p>
+                        <p className="mt-1 font-editorial text-xs italic text-[#F3E2AE]">
+                          Interactive 3D Edition
+                        </p>
+                      </div>
+
+                      <div className="w-full border-t border-white/25 pt-2.5">
+                        <p className="text-[7.5px] font-semibold uppercase tracking-[0.2em] text-slate-200/90">
+                          One Group · Multiple Solutions
+                        </p>
+                      </div>
+
+                      <div aria-hidden="true" className="brochure-cover-sheen" />
+                    </div>
+                    <div aria-hidden="true" className="brochure-hbook-spine" />
+                    <div aria-hidden="true" className="brochure-hbook-pages" />
+                    <div aria-hidden="true" className="brochure-hbook-bottom" />
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
-
-          <Reveal className="mt-24 overflow-hidden rounded-[2rem] bg-navy-950 px-6 py-12 text-center text-white shadow-2xl sm:px-10 lg:py-16">
-            <Building2 className="mx-auto h-9 w-9 text-gold-400" aria-hidden="true" />
-            <h2 className="mx-auto mt-5 max-w-2xl font-display text-3xl font-black tracking-tight sm:text-4xl">Need a document for a specific Eagle Groups company?</h2>
-            <p className="mx-auto mt-4 max-w-2xl leading-relaxed text-slate-300">Contact our team and we will help you with the right company profile, brochure, or presentation.</p>
-            <Link to="/#contact" className="mt-8 inline-flex items-center gap-2 rounded-full bg-gold-500 px-6 py-3.5 text-sm font-black text-navy-950 transition hover:-translate-y-0.5 hover:bg-gold-400">
-              Contact Eagle Groups
-            </Link>
-          </Reveal>
         </div>
+
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] gold-hairline"
+        />
       </section>
 
-      <PdfPreviewModal resource={previewResource} onClose={() => setPreviewResource(null)} returnFocusRef={previewTriggerRef} />
-    </PageTransition>
-  );
+      {/* 2. FEATURED 3D COMPANY BROCHURE DISPLAY */}
+      <section
+        ref={showcaseRef}
+        className="relative overflow-x-clip bg-gradient-to-b from-white via-[#f5f7fa] to-white py-16 lg:py-24"
+      >
+            <div className="mx-auto max-w-7xl px-6 lg:px-10">
+              {/* Status / friendly feedback banner */}
+              {statusMessage && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mb-8 flex items-start gap-3 rounded-2xl border border-gold-500/40 bg-amber-50 px-5 py-3.5 text-sm font-medium text-navy-900 shadow-sm"
+                >
+                  <Info className="mt-0.5 h-5 w-5 shrink-0 text-gold-700" aria-hidden="true" />
+                  <p>{statusMessage}</p>
+                </div>
+              )}
+
+              {/* Loading state */}
+              {loading && (
+                <div className="grid grid-cols-1 items-center gap-12 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm lg:grid-cols-12">
+                  <div className="mx-auto aspect-[3/4] w-full max-w-xs animate-pulse rounded-xl bg-slate-200 lg:col-span-5" />
+                  <div className="space-y-4 lg:col-span-7">
+                    <div className="h-6 w-36 animate-pulse rounded-full bg-slate-200" />
+                    <div className="h-10 w-3/4 animate-pulse rounded bg-slate-200" />
+                    <div className="h-24 w-full animate-pulse rounded bg-slate-200" />
+                    <div className="flex gap-3">
+                      <div className="h-12 w-44 animate-pulse rounded-full bg-slate-200" />
+                      <div className="h-12 w-48 animate-pulse rounded-full bg-slate-200" />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Error state */}
+              {!loading && brochuresError && (
+                <div
+                  role="alert"
+                  className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800 sm:flex-row sm:items-center"
+                >
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                    <div>
+                      <p className="font-semibold">Unable to load published brochures</p>
+                      <p className="mt-0.5 text-sm">{brochuresError}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={refreshSiteData}
+                    className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-red-300 bg-white px-4 py-2 text-xs font-bold text-red-800 hover:bg-red-100"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Retry
+                  </button>
+                </div>
+              )}
+
+              {/* Clean empty state (no fake placeholders) */}
+              {!loading && !brochuresError && !featuredDoc && (
+                <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-12 text-center shadow-sm">
+                  <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-gold-500/35 bg-gold-500/12 text-gold-700">
+                    <FileDown className="h-8 w-8" aria-hidden="true" />
+                  </span>
+                  <h2 className="mt-6 font-display text-2xl font-bold text-navy-900">
+                    No Brochures Published Yet
+                  </h2>
+                  <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+                    Once a PDF brochure is uploaded and published through the admin panel, it will
+                    appear here automatically for preview and download.
+                  </p>
+                </div>
+              )}
+
+              {/* Featured 3D Booklet Presentation */}
+              {!loading && !brochuresError && featuredDoc && (
+                <div className="grid grid-cols-1 items-center gap-12 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-navy-900/5 sm:p-10 lg:grid-cols-12 lg:gap-14 lg:p-14">
+                  {/* LEFT: Realistic 3D Corporate Booklet Mockup with Rotating Gold Halo Rings */}
+                  <div className="brochure-stage lg:col-span-5">
+                    <div aria-hidden="true" className="brochure-stage-glow" />
+                    <div aria-hidden="true" className="brochure-halo-system">
+                      <div className="brochure-halo-ring brochure-halo-ring--1">
+                        <span className="brochure-halo-dot" />
+                      </div>
+                      <div className="brochure-halo-ring brochure-halo-ring--2">
+                        <span className="brochure-halo-dot" />
+                      </div>
+                    </div>
+
+                    <div ref={mockupRef} className="brochure-enter-3d w-full max-w-[310px] sm:max-w-[340px]">
+                      <div ref={mockupFloatRef} className="brochure-float-loop">
+                        <div className="brochure-tilt-loop">
+                          <button
+                            type="button"
+                            onClick={(e) => handlePreview(featuredDoc, e.currentTarget)}
+                            aria-label={`Preview ${featuredDoc.title}`}
+                            className="group relative block w-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-4"
+                          >
+                            {/* Realistic stacked pages */}
+                            <div
+                              className="pointer-events-none absolute -right-3 bottom-3 top-3 w-3.5 rounded-r-md border-r border-slate-300 bg-[repeating-linear-gradient(90deg,#f8fafc_0px,#f8fafc_1px,#cbd5e1_2px)] shadow-md"
+                              aria-hidden="true"
+                            />
+                            <div
+                              className="pointer-events-none absolute -bottom-2.5 left-4 right-1 h-3 rounded-b-md bg-slate-200/90"
+                              aria-hidden="true"
+                            />
+
+                            <div className="relative aspect-[3/4] w-full overflow-hidden rounded-r-xl rounded-l-sm border border-navy-900/15 bg-navy-950 shadow-[0_38px_72px_-20px_rgba(16,30,53,0.45)] transition-shadow duration-300 group-hover:shadow-[0_44px_86px_-18px_rgba(208,172,81,0.4)]">
+                              <BrochureCover
+                                coverUrl={featuredDoc.coverUrl}
+                                pdfUrl={featuredDoc.pdfUrl}
+                                title={featuredDoc.title}
+                                className="h-full w-full"
+                                onPageCount={(count) =>
+                                  setDetectedPages((prev) =>
+                                    prev[featuredDoc.key] === count ? prev : { ...prev, [featuredDoc.key]: count }
+                                  )
+                                }
+                              />
+                              {/* Realistic spine fold */}
+                              <div
+                                className="pointer-events-none absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-black/32 via-white/15 to-transparent"
+                                aria-hidden="true"
+                              />
+                              {/* Subtle animated cover reflection */}
+                              <div aria-hidden="true" className="brochure-cover-sheen" />
+                              <div
+                                className="pointer-events-none absolute inset-0 bg-navy-950/0 transition-colors duration-300 group-hover:bg-navy-950/10"
+                                aria-hidden="true"
+                              />
+                            </div>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* RIGHT: Brochure Info Panel & Actions */}
+                  <div ref={panelRef} className="will-change-transform lg:col-span-7">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-gold-500/45 bg-gold-500/12 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-gold-700">
+                      <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                      {featuredDoc.category}
+                    </span>
+
+                    <h2 className="mt-5 font-display text-3xl font-extrabold leading-tight tracking-tight text-navy-900 sm:text-4xl">
+                      {featuredDoc.title}
+                    </h2>
+
+                    <p className="mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
+                      {featuredDoc.description}
+                    </p>
+
+                    {/* Metadata */}
+                    <dl className="mt-7 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-3">
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                        <dt className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-wide text-slate-500">
+                          <FileText className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" />
+                          Pages
+                        </dt>
+                        <dd className="mt-1 font-numeric text-sm font-bold text-navy-900">
+                          {featuredPages > 0 ? `${featuredPages} Pages` : featuredDoc.fileType}
+                        </dd>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                        <dt className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-wide text-slate-500">
+                          <HardDrive className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" />
+                          File Size
+                        </dt>
+                        <dd className="mt-1 font-numeric text-sm font-bold text-navy-900">
+                          {formatFileSize(featuredDoc.fileSizeBytes)}
+                        </dd>
+                      </div>
+
+                      <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:col-span-1">
+                        <dt className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-wide text-slate-500">
+                          <Calendar className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" />
+                          Updated
+                        </dt>
+                        <dd className="mt-1 font-numeric text-sm font-bold text-navy-900">
+                          {formatDisplayDate(featuredDoc.updatedAt)}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {/* Primary Actions */}
+                    <div className="mt-8 flex flex-col gap-3.5 sm:flex-row">
+                      <button
+                        type="button"
+                        onClick={(e) => handlePreview(featuredDoc, e.currentTarget)}
+                        className="brochure-cta inline-flex items-center justify-center gap-2 rounded-full border-2 border-navy-900 bg-white px-7 py-3.5 text-sm font-bold text-navy-900 hover:-translate-y-0.5 hover:border-gold-500 hover:bg-gold-500/10 hover:shadow-lg hover:shadow-gold-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+                      >
+                        <Eye className="h-4 w-4 text-gold-700" aria-hidden="true" />
+                        Preview Brochure
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(featuredDoc)}
+                        disabled={busyAction === featuredDoc.key}
+                        className="brochure-cta inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#101e35] to-[#1d3a68] px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-navy-900/20 hover:-translate-y-0.5 hover:from-gold-500 hover:to-gold-400 hover:text-navy-950 hover:shadow-[0_14px_30px_-8px_rgba(208,172,81,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:cursor-wait disabled:opacity-60"
+                      >
+                        <Download className="h-4 w-4" aria-hidden="true" />
+                        {busyAction === featuredDoc.key ? 'Starting…' : 'Download Brochure'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 3. ADDITIONAL PUBLISHED DOCUMENTS (only shown when real docs exist) */}
+              {!loading && !brochuresError && additionalDocs.length > 0 && (
+                <div className="mt-20 border-t border-slate-200 pt-14">
+                  <div className="mb-8 flex items-center gap-3">
+                    <span className="h-[2px] w-10 bg-gold-500" aria-hidden="true" />
+                    <span className="text-xs font-bold uppercase tracking-[0.22em] text-gold-700">
+                      More Published Documents
+                    </span>
+                  </div>
+                  <h2 className="font-display text-2xl font-bold tracking-tight text-navy-900 sm:text-3xl">
+                    Additional Brochures &amp; Presentations
+                  </h2>
+
+                  <div
+                    ref={cardsGridRef}
+                    className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+                  >
+                    {additionalDocs.map((item) => {
+                      const count = item.pageCount > 0 ? item.pageCount : detectedPages[item.key] || 0;
+                      return (
+                        <article
+                          key={item.key}
+                          className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-gold-500/75 hover:shadow-xl hover:shadow-navy-900/8"
+                        >
+                          <button
+                            type="button"
+                            onClick={(e) => handlePreview(item, e.currentTarget)}
+                            aria-label={`Preview ${item.title}`}
+                            className="relative aspect-[4/3] w-full overflow-hidden text-left"
+                          >
+                            <BrochureCover
+                              coverUrl={item.coverUrl}
+                              pdfUrl={item.isPdfPreviewable ? item.pdfUrl : ''}
+                              title={item.title}
+                              className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+                              onPageCount={(c) =>
+                                setDetectedPages((prev) =>
+                                  prev[item.key] === c ? prev : { ...prev, [item.key]: c }
+                                )
+                              }
+                            />
+                            <span className="absolute left-3 top-3 rounded-full bg-navy-900/90 px-3 py-1 text-[0.65rem] font-bold uppercase tracking-[0.12em] text-gold-300 backdrop-blur">
+                              {item.category}
+                            </span>
+                          </button>
+
+                          <div className="flex flex-1 flex-col p-6">
+                            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-gold-700">
+                              {item.companyLabel}
+                            </p>
+                            <h3 className="mt-1.5 font-display text-lg font-bold leading-snug text-navy-900">
+                              {item.title}
+                            </h3>
+                            <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600">
+                              {item.description}
+                            </p>
+                            <p className="mt-4 font-numeric text-xs font-medium text-slate-500">
+                              {count > 0 ? `${count} pages · ` : `${item.fileType} · `}
+                              {formatFileSize(item.fileSizeBytes)} · {formatDisplayDate(item.updatedAt)}
+                            </p>
+
+                            <div className="mt-auto grid grid-cols-2 gap-2.5 pt-5">
+                              <button
+                                type="button"
+                                onClick={(e) => handlePreview(item, e.currentTarget)}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-navy-900/20 bg-white px-3 py-2.5 text-xs font-bold text-navy-900 transition-colors hover:border-gold-500 hover:bg-gold-500/10"
+                              >
+                                <Eye className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" /> Preview
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownload(item)}
+                                disabled={busyAction === item.key}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-3 py-2.5 text-xs font-bold text-white transition-all hover:bg-gold-500 hover:text-navy-950 disabled:opacity-60"
+                              >
+                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                {busyAction === item.key ? 'Starting…' : 'Download'}
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          <CompanyProfileViewerModal
+            documentItem={viewerDoc}
+            onClose={() => setViewerDoc(null)}
+            onDownload={(doc) =>
+              handleDownload({
+                key: `brochure-${doc.id}`,
+                brochureId: doc.id,
+                downloadUrl: doc.public_url,
+                filename: makeFilename(doc.title, 'pdf'),
+                title: doc.title,
+              })
+            }
+            returnFocusRef={triggerRef}
+          />
+        </PageTransition>
+        );
 }

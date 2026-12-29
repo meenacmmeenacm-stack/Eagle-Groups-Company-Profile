@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { ScrollTrigger } from '../lib/gsap';
 
 /**
  * Scrolls to the top on route navigation, handles hash anchors,
@@ -24,13 +25,14 @@ export function ScrollManager() {
   useEffect(() => {
     if (hash) {
       const targetId = hash.slice(1);
-      // Small delay allows AnimatePresence route transition to mount target element
+      // Wait for AnimatePresence route transition & pinned Hero ScrollTrigger spacer
       const timer = setTimeout(() => {
+        ScrollTrigger.refresh();
         const element = document.getElementById(targetId);
         if (element) {
           element.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth' });
         }
-      }, 120);
+      }, 280);
       return () => clearTimeout(timer);
     }
 

@@ -1,0 +1,102 @@
+/* Strictly scoped to the About Us page (.about-us-page).
+   Never modifies global styles, Home page, or any other route. */
+
+.about-us-page {
+  overflow-x: clip;
+}
+
+/* Full-screen hero scroll-down dot animation */
+@keyframes about-scroll-bob {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translateY(8px);
+    opacity: 0.35;
+  }
+}
+
+.about-us-page .about-scroll-dot {
+  animation: about-scroll-bob 1.8s ease-in-out infinite;
+}
+
+/* Smooth image reveal & hover zoom */
+.about-us-page .about-img-zoom {
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.about-us-page .about-img-frame:hover .about-img-zoom {
+  transform: scale(1.06);
+}
+
+/* Interactive 3D tilt hover cards for Mission, Vision & Values */
+.about-us-page .about-tilt-card {
+  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
+    translateZ(0);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s ease,
+    border-color 0.32s ease;
+  will-change: transform;
+}
+
+.about-us-page .about-tilt-card:hover {
+  box-shadow: 0 24px 48px -20px rgba(16, 30, 53, 0.28);
+  border-color: #d0ac51;
+}
+
+/* Group company interactive cards */
+.about-us-page .about-company-card {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s ease;
+}
+
+.about-us-page .about-company-card:hover {
+  transform: translateY(-7px);
+  border-color: #d0ac51;
+  box-shadow: 0 26px 52px -22px rgba(16, 30, 53, 0.25);
+}
+
+/* Timeline hover polish */
+.about-us-page .about-timeline-card {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.about-us-page .about-timeline-card:hover {
+  transform: translateY(-4px);
+  border-color: #d0ac51;
+  box-shadow: 0 20px 40px -20px rgba(16, 30, 53, 0.2);
+}
+
+/* Scoped button transition */
+.about-us-page .about-cta-btn {
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.26s ease,
+    border-color 0.26s ease,
+    color 0.26s ease,
+    box-shadow 0.26s ease;
+}
+
+.about-us-page .about-cta-btn:hover {
+  transform: translateY(-2px);
+}
+
+/* Strict reduced-motion accessibility support */
+@media (prefers-reduced-motion: reduce) {
+  .about-us-page .about-scroll-dot {
+    animation: none !important;
+  }
+
+  .about-us-page .about-tilt-card,
+  .about-us-page .about-company-card,
+  .about-us-page .about-timeline-card,
+  .about-us-page .about-img-zoom,
+  .about-us-page .about-cta-btn {
+    transform: none !important;
+    transition: none !important;
+  }
+}

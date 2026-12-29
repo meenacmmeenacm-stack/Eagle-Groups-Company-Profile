@@ -320,7 +320,7 @@ export function CompanyServicePage({ companySlug }) {
         </div>
       </section>
 
-      <VisitingCardsGallery companySlug={company.slug} companyName={company.name} />
+      <VisitingCardsGallery companySlug={company.slug} companyName={company.name} showcase={false} />
 
       {/* How We Work — 5 Steps */}
       <section className="relative overflow-hidden bg-navy-900 py-20 text-white lg:py-24">

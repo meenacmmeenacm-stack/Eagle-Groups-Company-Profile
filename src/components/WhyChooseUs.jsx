@@ -1,95 +1,175 @@
-import {
-  Briefcase,
-  Building2,
-  ClipboardCheck,
-  HeartHandshake,
-  Layers,
-  Puzzle,
-} from 'lucide-react';
-import { Reveal } from './Reveal';
+import { useEffect, useRef, useState } from 'react';
+import './WhyChooseUs.css';
 
-const FEATURES = [
+const REASONS = [
   {
-    id: 'three-companies',
-    icon: Building2,
-    title: 'Three Specialized Companies',
-    description: 'Dedicated companies with different business expertise.',
+    number: '01',
+    title: 'Quality Excellence',
+    description: 'Commitment to maintaining high standards across our business operations.',
+    cy: '10.99%',
+    top: '5.5%',
+    height: '11%',
   },
   {
-    id: 'multiple-solutions',
-    icon: Layers,
-    title: 'Multiple Business Solutions',
-    description: 'Diverse products and services under one group.',
+    number: '02',
+    title: 'Customer Satisfaction',
+    description: 'Focus on building long-term customer relationships.',
+    cy: '26.04%',
+    top: '20.5%',
+    height: '11%',
   },
   {
-    id: 'professional-approach',
-    icon: ClipboardCheck,
-    title: 'Professional Approach',
-    description: 'Focus on organized and responsible business operations.',
+    number: '03',
+    title: 'Innovation & Growth',
+    description: 'Continuous improvement and forward-thinking solutions.',
+    cy: '41.26%',
+    top: '35.8%',
+    height: '11%',
   },
   {
-    id: 'customer-focused',
-    icon: HeartHandshake,
-    title: 'Customer-Focused Service',
-    description: 'Understanding customer needs and requirements.',
+    number: '04',
+    title: 'Experienced Team',
+    description: 'Professional people working towards shared goals.',
+    cy: '57.38%',
+    top: '51.8%',
+    height: '11%',
   },
   {
-    id: 'integrated-capabilities',
-    icon: Puzzle,
-    title: 'Integrated Business Capabilities',
-    description: 'Access to multiple specialized business areas.',
+    number: '05',
+    title: 'Trusted Partnerships',
+    description: 'Building reliable and lasting business relationships.',
+    cy: '73.45%',
+    top: '66.8%',
+    height: '13.3%',
+    highlighted: true,
   },
   {
-    id: 'dependable-support',
-    icon: Briefcase,
-    title: 'Dependable Project Support',
-    description: 'Business support across relevant operational requirements.',
+    number: '06',
+    title: 'Professional Commitment',
+    description: 'Delivering dependable service with responsibility.',
+    cy: '88.56%',
+    top: '83.0%',
+    height: '11%',
   },
 ];
 
 export function WhyChooseUs() {
+  const sectionRef = useRef(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node) return undefined;
+
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setInView(true);
+      return undefined;
+    }
+
+    if (typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(node);
+
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <section
       id="why-choose-us"
-      className="relative bg-surface-muted py-20 lg:py-28"
+      ref={sectionRef}
+      aria-labelledby="why-choose-heading"
+      className={`wcu-showcase-section relative z-10 overflow-x-clip border-y border-[#e7e2d3] py-8 sm:py-10 lg:py-12 ${
+        inView ? 'wcu-in' : ''
+      }`}
     >
-      <div className="mx-auto max-w-7xl px-6 lg:px-10">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <div className="mb-3.5 inline-flex items-center gap-3">
-            <span className="h-[2px] w-8 bg-gold-500" aria-hidden="true" />
-            <span className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-600">
-              Our Strengths
-            </span>
-            <span className="h-[2px] w-8 bg-gold-500" aria-hidden="true" />
-          </div>
-          <h2 className="font-display text-3xl font-bold leading-tight tracking-tight text-navy-900 sm:text-4xl">
-            Why Choose Eagle Group?
-          </h2>
-          <p className="mt-4 text-base leading-relaxed text-ink-secondary">
-            Our group structure brings together specialized business capabilities, enabling us to
-            address different customer requirements through dedicated companies.
-          </p>
-        </Reveal>
+      <div className="mx-auto w-full max-w-7xl px-6 lg:px-10">
+        {/* Accessible text equivalent */}
+        <h2 id="why-choose-heading" className="sr-only">
+          Why Choose Eagle Groups?
+        </h2>
+        <p className="sr-only">
+          We combine expertise, innovation and a customer-first approach to deliver reliable,
+          sustainable and long-term business solutions.
+        </p>
+        <ol className="sr-only">
+          {REASONS.map((item) => (
+            <li key={item.number}>
+              {item.number} – {item.title}: {item.description}
+            </li>
+          ))}
+        </ol>
 
-        <div className="mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((feat, idx) => {
-            const Icon = feat.icon;
+        <div className="wcu-showcase-frame mx-auto w-full max-w-[calc((100svh-7.5rem)*2)]">
+          {/* Cleaned Why Choose Us infographic with old wing emblem removed */}
+          <img
+            src="/images/why-choose-us-clean.jpg"
+            alt="Why Choose Eagle Groups? Quality Excellence, Customer Satisfaction, Innovation & Growth, Experienced Team, Trusted Partnerships, and Professional Commitment."
+            width={1774}
+            height={887}
+            loading="lazy"
+            className="block h-auto w-full select-none object-contain"
+          />
+
+          {/* Official Eagle Groups golden laurel crest in matching architectural perspective */}
+          <span className="wcu-crest-anchor" aria-hidden="true">
+            <img
+              src="/eagle-crest.png"
+              alt=""
+              loading="lazy"
+              className="wcu-crest-img"
+            />
+          </span>
+
+          {/* RIGHT-SIDE ANIMATIONS: Traveling vertical gold beam */}
+          <div className="wcu-runner-track" aria-hidden="true">
+            <span className="wcu-runner-beam" />
+          </div>
+
+          {/* RIGHT-SIDE ANIMATIONS: Cascading dot ripples, badge halos & hover bands */}
+          {REASONS.map((item, idx) => {
+            const stagger = `${0.8 + idx * 0.62}s`;
             return (
-              <Reveal key={feat.id} delay={idx * 0.06} className="h-full">
-                <div className="group flex h-full flex-col rounded-2xl border border-line-subtle bg-white p-7 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-gold-500/70 hover:shadow-xl hover:shadow-navy-900/8">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-navy-900 text-gold-400 transition-colors duration-300 group-hover:bg-gold-500 group-hover:text-navy-950">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <h3 className="mt-5 font-display text-lg font-bold text-navy-900">
-                    {feat.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
-                    {feat.description}
-                  </p>
-                </div>
-              </Reveal>
+              <div key={item.number} className="contents">
+                <span
+                  aria-hidden="true"
+                  className="wcu-dot-ripple"
+                  style={{ top: item.cy, animationDelay: stagger }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="wcu-badge-halo"
+                  style={{ top: item.cy, animationDelay: stagger }}
+                />
+                {!item.highlighted && (
+                  <div
+                    aria-hidden="true"
+                    className="wcu-row-hover"
+                    style={{ top: item.top, height: item.height }}
+                  />
+                )}
+              </div>
             );
           })}
+
+          {/* Row 05 – Trusted Partnerships breathing gold sheen */}
+          <div className="wcu-row5-sheen-wrap" aria-hidden="true">
+            <span className="wcu-row5-sheen" />
+          </div>
         </div>
       </div>
     </section>

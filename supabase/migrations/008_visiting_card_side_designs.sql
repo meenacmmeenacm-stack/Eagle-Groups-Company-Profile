@@ -49,6 +49,17 @@ ALTER TABLE public.visiting_cards
     'gold-premium'
   ));
 
+-- Drop first so this migration is safely re-runnable (same convention as
+-- migrations 001-003, which use IF EXISTS / DROP POLICY IF EXISTS).
+ALTER TABLE public.visiting_cards
+  DROP CONSTRAINT IF EXISTS visiting_cards_front_design_object_check,
+  DROP CONSTRAINT IF EXISTS visiting_cards_back_design_object_check,
+  DROP CONSTRAINT IF EXISTS visiting_cards_contact_items_array_check,
+  DROP CONSTRAINT IF EXISTS visiting_cards_front_design_size_check,
+  DROP CONSTRAINT IF EXISTS visiting_cards_back_design_size_check,
+  DROP CONSTRAINT IF EXISTS visiting_cards_contact_items_size_check,
+  DROP CONSTRAINT IF EXISTS visiting_cards_contact_items_count_check;
+
 ALTER TABLE public.visiting_cards
   ADD CONSTRAINT visiting_cards_front_design_object_check
     CHECK (jsonb_typeof(front_design) = 'object'),
@@ -75,6 +86,8 @@ DECLARE
   design jsonb;
   element_key text;
   element_value jsonb;
+  color_key text;
+  color_value jsonb;
   contact_item jsonb;
 BEGIN
   FOREACH side_name IN ARRAY ARRAY['front', 'back']
@@ -116,6 +129,48 @@ BEGIN
             element_key;
         END IF;
       END LOOP;
+
+      -- Presentation sub-objects must be objects, not copied content.
+      IF jsonb_typeof(COALESCE(design -> 'colors', '{}'::jsonb)) <> 'object' THEN
+        RAISE EXCEPTION '%_design.colors must be an object', side_name;
+      END IF;
+
+      IF jsonb_typeof(COALESCE(design -> 'shapes', '{}'::jsonb)) <> 'object' THEN
+        RAISE EXCEPTION '%_design.shapes must be an object', side_name;
+      END IF;
+
+      IF jsonb_typeof(COALESCE(design -> 'logo', '{}'::jsonb)) <> 'object' THEN
+        RAISE EXCEPTION '%_design.logo must be an object', side_name;
+      END IF;
+
+      IF side_name = 'back'
+         AND jsonb_typeof(COALESCE(design -> 'photo', '{}'::jsonb)) <> 'object' THEN
+        RAISE EXCEPTION '%_design.photo must be an object', side_name;
+      END IF;
+
+      IF jsonb_typeof(COALESCE(design -> 'colors', '{}'::jsonb)) = 'object' THEN
+        FOR color_key, color_value IN
+          SELECT key, value
+          FROM jsonb_each(COALESCE(design -> 'colors', '{}'::jsonb))
+        LOOP
+          IF color_key <> 'gradientAngle'
+             AND jsonb_typeof(color_value) = 'string'
+             AND (color_value #>> '{}') !~ '^#[0-9A-Fa-f]{6}$' THEN
+            RAISE EXCEPTION '%_design.colors.% must be a #RRGGBB hex colour',
+              side_name,
+              color_key;
+          END IF;
+        END LOOP;
+
+        IF design -> 'colors' ? 'gradientAngle' THEN
+          IF jsonb_typeof(design -> 'colors' -> 'gradientAngle') <> 'number' THEN
+            RAISE EXCEPTION '%_design.colors.gradientAngle must be a number', side_name;
+          ELSIF (design -> 'colors' ->> 'gradientAngle')::numeric NOT BETWEEN 0 AND 360 THEN
+            RAISE EXCEPTION '%_design.colors.gradientAngle must be between 0 and 360',
+              side_name;
+          END IF;
+        END IF;
+      END IF;
     END IF;
   END LOOP;
 

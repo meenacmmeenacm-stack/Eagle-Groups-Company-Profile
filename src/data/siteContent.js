@@ -151,8 +151,8 @@ export const siteContent = {
       visualType: 'enterprises',
       icon: 'package',
       cardImage: '/images/company-enterprises.svg',
-      cardImageAlt:
-        'Warehouse professional checking inventory between tall industrial storage racks',
+      cardImageAlt: 'Warehouse staff managing stock between tall inventory shelves',
+      cardImagePosition: 'center 52%',
       fullLogoSrc: '/eagle-enterprises-logo.jpg',
       fullLogoAlt: 'Eagle Enterprises official golden eagle crest logo',
       serving: 'Commercial Businesses, Contractors & Institutions across Bengaluru & Karnataka',
@@ -235,8 +235,8 @@ export const siteContent = {
       visualType: 'facility',
       icon: 'building',
       cardImage: '/images/company-facility.svg',
-      cardImageAlt:
-        'Facility technician servicing rooftop air-conditioning equipment',
+      cardImageAlt: 'Housekeeper vacuuming the floor of a modern office lobby',
+      cardImagePosition: 'center 42%',
       serving: 'Offices, Residential Communities, Warehouses & Institutions',
       services: [
         {
@@ -317,8 +317,8 @@ export const siteContent = {
       visualType: 'visiontech',
       icon: 'cpu',
       cardImage: '/images/company-vision-tech.svg',
-      cardImageAlt:
-        'Technology professional reviewing server racks and network connections',
+      cardImageAlt: 'Blue Ethernet cables connected to an enterprise network switch',
+      cardImagePosition: 'center 48%',
       serving: 'Offices, Retail Sites, Warehouses & Growing Organizations',
       services: [
         {

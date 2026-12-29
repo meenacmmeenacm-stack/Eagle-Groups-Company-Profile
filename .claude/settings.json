@@ -1,0 +1,11 @@
+{
+    "env": {
+        "ANTHROPIC_BASE_URL": "http://127.0.0.1:31415",
+        "ANTHROPIC_AUTH_TOKEN": "freellmapi-7efae6a446dd0c9a6f69bcedd93fd76508dcc48a28d4f04f",
+        "ANTHROPIC_API_KEY": "",
+        "ANTHROPIC_MODEL": "auto",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "auto",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": "auto",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": "auto"
+    }
+}

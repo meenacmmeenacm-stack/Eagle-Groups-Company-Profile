@@ -5,6 +5,7 @@ import {
   AlertCircle,
   BarChart3,
   Bell,
+  Box,
   Briefcase,
   Building2,
   CheckCircle2,
@@ -24,6 +25,7 @@ import {
   MessageSquareHeart,
   PanelLeftClose,
   PanelLeftOpen,
+  Presentation,
   Settings,
   RectangleHorizontal,
   ShieldCheck,
@@ -37,12 +39,15 @@ import { AdminDashboardTab } from '../components/admin/AdminDashboardTab';
 import { AdminCompaniesTab } from '../components/admin/AdminCompaniesTab';
 import { AdminHomePageTab } from '../components/admin/AdminHomePageTab';
 import { AdminAboutTab } from '../components/admin/AdminAboutTab';
+import { AdminEscalationTab } from '../components/admin/AdminEscalationTab';
+import { Admin3DProfileTab } from '../components/admin/Admin3DProfileTab';
 import { AdminItemsTab } from '../components/admin/AdminItemsTab';
 import { AdminEnquiriesTab } from '../components/admin/AdminEnquiriesTab';
 import { AdminCustomersTab } from '../components/admin/AdminCustomersTab';
 import { AdminReportsTab } from '../components/admin/AdminReportsTab';
 import { AdminFeedbackTab } from '../components/admin/AdminFeedbackTab';
 import { AdminBrochuresTab } from '../components/admin/AdminBrochuresTab';
+import { AdminPresentationsTab } from '../components/admin/AdminPresentationsTab';
 import { AdminVisitingCardsTab } from '../components/admin/AdminVisitingCardsTab';
 import { AdminMediaTab } from '../components/admin/AdminMediaTab';
 import { AdminBannersTab } from '../components/admin/AdminBannersTab';
@@ -118,6 +123,20 @@ const NAV_ITEMS = [
     roles: ['super_admin', 'admin', 'content_manager'],
   },
   {
+    id: 'escalation-matrix',
+    label: 'Escalation Matrix',
+    description: 'Upload, preview, replace, and publish the Escalation Matrix document.',
+    icon: ShieldCheck,
+    roles: ['super_admin', 'admin'],
+  },
+  {
+    id: '3d-company-profile',
+    label: '3D Company Profile',
+    description: 'Upload, preview, replace, and publish the interactive HTML 3D presentation.',
+    icon: Box,
+    roles: ['super_admin', 'admin'],
+  },
+  {
     id: 'reports',
     label: 'Reports',
     description: 'Analyse visitors, enquiries, customers, feedback, content, and activity.',
@@ -139,6 +158,7 @@ const ADMIN_ROUTE_ALIASES = {
   media: 'image-gallery',
   feedback: 'customers',
   brochures: 'website-content',
+  presentations: 'website-content',
   'visiting-cards': 'website-content',
   banners: 'website-content',
   seo: 'website-content',
@@ -167,7 +187,7 @@ export function AdminPage() {
   const [companyProfileTab, setCompanyProfileTab] = useState('companies');
   const [websiteContentTab, setWebsiteContentTab] = useState(() => {
     const segment = location.pathname.replace(/^\/admin\/?/, '').split('/')[0];
-    return ['banners', 'brochures', 'visiting-cards', 'seo'].includes(segment)
+    return ['banners', 'brochures', 'presentations', 'visiting-cards', 'seo'].includes(segment)
       ? segment
       : 'home-page';
   });
@@ -185,6 +205,7 @@ export function AdminPage() {
   const [enquiries, setEnquiries] = useState([]);
   const [feedback, setFeedback] = useState([]);
   const [brochures, setBrochures] = useState([]);
+  const [presentations, setPresentations] = useState([]);
   const [visitingCards, setVisitingCards] = useState([]);
   const [mediaItems, setMediaItems] = useState([]);
   const [banners, setBanners] = useState([]);
@@ -229,6 +250,7 @@ export function AdminPage() {
         canEnq ? supabase.from('enquiries').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
         canEnq ? supabase.from('feedback').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
         canContent ? supabase.from('brochures').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
+        canContent ? supabase.from('company_presentations').select('*').order('sort_order', { ascending: true }).order('updated_at', { ascending: false }) : Promise.resolve({ data: [] }),
         canContent ? supabase.from('visiting_cards').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true }) : Promise.resolve({ data: [] }),
         canContent ? supabase.from('media_library').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: [] }),
         canContent ? supabase.from('banners').select('*').order('sort_order', { ascending: true }) : Promise.resolve({ data: [] }),
@@ -237,7 +259,7 @@ export function AdminPage() {
         isSuperOrAdmin ? supabase.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(150) : Promise.resolve({ data: [] }),
       ];
 
-      const [pvRes, coRes, abRes, srvRes, enqRes, fbRes, brRes, vcRes, medRes, bnRes, seoRes, usrRes, logRes] = await Promise.all(tasks);
+      const [pvRes, coRes, abRes, srvRes, enqRes, fbRes, brRes, prRes, vcRes, medRes, bnRes, seoRes, usrRes, logRes] = await Promise.all(tasks);
 
       if (!pvRes.error) setPageViews(pvRes.data || []);
       if (!coRes.error) setCompanies(coRes.data || []);
@@ -246,6 +268,7 @@ export function AdminPage() {
       if (!enqRes.error) setEnquiries(enqRes.data || []);
       if (!fbRes.error) setFeedback(fbRes.data || []);
       if (!brRes.error) setBrochures(brRes.data || []);
+      if (!prRes.error) setPresentations(prRes.data || []);
       if (!vcRes.error) setVisitingCards(vcRes.data || []);
       if (!medRes.error) setMediaItems(medRes.data || []);
       if (!bnRes.error) setBanners(bnRes.data || []);
@@ -438,6 +461,7 @@ export function AdminPage() {
       media: ['image-gallery', null],
       feedback: ['customers', () => setCustomersTab('feedback')],
       brochures: ['website-content', () => setWebsiteContentTab('brochures')],
+      presentations: ['website-content', () => setWebsiteContentTab('presentations')],
       'visiting-cards': ['website-content', () => setWebsiteContentTab('visiting-cards')],
       banners: ['website-content', () => setWebsiteContentTab('banners')],
       seo: ['website-content', () => setWebsiteContentTab('seo')],
@@ -720,6 +744,7 @@ export function AdminPage() {
                 { id: 'home-page', label: 'Home Page', icon: Home },
                 { id: 'banners', label: 'Banners', icon: LayoutTemplate },
                 { id: 'brochures', label: 'Brochures', icon: FileDown },
+                { id: 'presentations', label: 'Presentations', icon: Presentation },
                 { id: 'visiting-cards', label: 'Visiting Cards', icon: RectangleHorizontal },
                 { id: 'seo', label: 'SEO', icon: Globe },
               ],
@@ -757,6 +782,22 @@ export function AdminPage() {
                   'Updated company profile & mission/vision'
                 )
               }
+            />
+          )}
+
+          {activeTab === 'escalation-matrix' && (
+            <AdminEscalationTab
+              showToast={showToast}
+              logActivity={logActivity}
+              refreshSiteData={refreshSiteData}
+            />
+          )}
+
+          {activeTab === '3d-company-profile' && (
+            <Admin3DProfileTab
+              showToast={showToast}
+              logActivity={logActivity}
+              refreshSiteData={refreshSiteData}
             />
           )}
 
@@ -896,17 +937,65 @@ export function AdminPage() {
 
           {activeTab === 'website-content' && websiteContentTab === 'brochures' && (
             <AdminBrochuresTab
-              brochures={brochures}
-              onSaveBrochure={(payload) =>
-                runMutation(
-                  () => supabase.from('brochures').insert([payload]).select('*').single(),
-                  'Brochure uploaded.',
-                  'Uploaded brochure',
+              brochures={brochures.filter(
+                (item) =>
+                  item.company_slug !== 'escalation-matrix' &&
+                  item.company_slug !== '3d-company-profile'
+              )}
+              onSaveBrochure={async (payload, id = null) => {
+                const { data, error } = id
+                  ? await supabase
+                      .from('brochures')
+                      .update(payload)
+                      .eq('id', id)
+                      .select('*')
+                      .single()
+                  : await supabase
+                      .from('brochures')
+                      .insert([payload])
+                      .select('*')
+                      .single();
+
+                if (error) {
+                  const isSchemaCacheErr = error.code === 'PGRST204';
+                  const fullError = {
+                    step: 'brochures_save',
+                    operation: id ? 'update' : 'insert',
+                    code: error.code || '',
+                    message: error.message || 'Database rejected the brochure record.',
+                    details: error.details || '',
+                    hint:
+                      error.hint ||
+                      (isSchemaCacheErr
+                        ? "Run supabase/migrations/012_company_profile_brochures.sql (including NOTIFY pgrst, 'reload schema';) in Supabase SQL Editor."
+                        : ''),
+                  };
+                  console.error('[Brochure DB Save Error]', fullError);
+                  showToast(
+                    'error',
+                    `${fullError.message}${fullError.code ? ` (code: ${fullError.code})` : ''}${
+                      isSchemaCacheErr
+                        ? ' — Apply Migration 012 & reload Supabase schema cache.'
+                        : ''
+                    }`
+                  );
+                  return { ok: false, error: fullError };
+                }
+
+                await logActivity(
+                  id ? 'Updated brochure' : 'Uploaded brochure',
                   'brochures',
-                  '',
-                  payload.title
-                )
-              }
+                  data?.id || id || '',
+                  payload.title || ''
+                );
+                try {
+                  await Promise.all([loadAdminData(adminRole), refreshSiteData()]);
+                } catch {
+                  // Ignore post-save refresh failure
+                }
+                showToast('success', id ? 'Document updated.' : 'Document uploaded.');
+                return { ok: true, data };
+              }}
               onBrochureSaved={(saved) =>
                 setBrochures((prev) =>
                   prev.some((item) => item.id === saved.id) ? prev : [saved, ...prev]
@@ -932,8 +1021,26 @@ export function AdminPage() {
                   b.title
                 );
                 if (deleted) {
-                  await supabase.storage.from('site-media').remove([b.file_path]);
+                  const paths = [b.file_path, b.cover_image_path].filter(Boolean);
+                  if (paths.length) {
+                    const { error: rmErr } = await supabase.storage.from('site-media').remove(paths);
+                    if (rmErr) console.warn('[Brochure Delete Storage Error]', rmErr);
+                  }
                 }
+              }}
+              onRefresh={async () => {
+                await Promise.all([loadAdminData(adminRole), refreshSiteData()]);
+              }}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === 'website-content' && websiteContentTab === 'presentations' && (
+            <AdminPresentationsTab
+              presentations={presentations}
+              companies={companies}
+              onRefresh={async () => {
+                await Promise.all([loadAdminData(adminRole), refreshSiteData()]);
               }}
               onNotify={showToast}
             />
@@ -942,19 +1049,57 @@ export function AdminPage() {
           {activeTab === 'website-content' && websiteContentTab === 'visiting-cards' && (
             <AdminVisitingCardsTab
               cards={visitingCards}
-              onSaveCard={(id, payload) =>
-                runMutation(
-                  () =>
-                    id
-                      ? supabase.from('visiting_cards').update(payload).eq('id', id)
-                      : supabase.from('visiting_cards').insert([payload]),
-                  id ? 'Visiting card updated.' : 'Visiting card published.',
+              onSaveCard={async (id, payload) => {
+                const operation = id ? 'update' : 'insert';
+                const { data, error } = id
+                  ? await supabase
+                      .from('visiting_cards')
+                      .update(payload)
+                      .eq('id', id)
+                      .select('*')
+                      .single()
+                  : await supabase
+                      .from('visiting_cards')
+                      .insert([payload])
+                      .select('*')
+                      .single();
+
+                if (error) {
+                  const fullError = {
+                    step: 'visiting_cards_save',
+                    operation,
+                    code: error.code || '',
+                    message: error.message || 'Unknown database error.',
+                    details: error.details || '',
+                    hint: error.hint || '',
+                  };
+                  console.error('[Visiting Card DB Save Error]', fullError);
+                  const summary = [
+                    fullError.message,
+                    fullError.code ? `(code: ${fullError.code})` : '',
+                    fullError.details ? `Details: ${fullError.details}` : '',
+                    fullError.hint ? `Hint: ${fullError.hint}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
+                  showToast('error', summary);
+                  return { ok: false, error: fullError };
+                }
+
+                await logActivity(
                   id ? 'Updated visiting card' : 'Published visiting card',
                   'visiting_cards',
-                  id || '',
+                  data?.id || id || '',
                   `${payload.manager_name} — ${payload.company_slug}`
-                )
-              }
+                );
+                try {
+                  await Promise.all([loadAdminData(adminRole), refreshSiteData()]);
+                } catch {
+                  // Database write succeeded; refresh failure should not trigger rollback.
+                }
+                showToast('success', id ? 'Visiting card updated.' : 'Visiting card published.');
+                return { ok: true, data };
+              }}
               onToggleCard={(card) =>
                 runMutation(
                   () =>

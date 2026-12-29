@@ -1,179 +1,319 @@
-import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
+import { gsap, ScrollTrigger } from '../lib/gsap';
 import { HeroWingBackground } from './HeroWingBackground';
 
 export function Hero() {
-  const shouldReduceMotion = useReducedMotion();
+  const sectionRef = useRef(null);
+  const bgImageRef = useRef(null);
+  const transitionScrimRef = useRef(null);
+  const eyebrowRef = useRef(null);
+  const headingLine1Ref = useRef(null);
+  const headingLine2Ref = useRef(null);
+  const dividerRef = useRef(null);
+  const descriptionRef = useRef(null);
+  const ctaRef = useRef(null);
+  const contentGroupRef = useRef(null);
+  const scrollHintRef = useRef(null);
+  const scrollDotRef = useRef(null);
 
-  const fadeUp = (delay = 0) =>
-    shouldReduceMotion
-      ? {}
-      : {
-          initial: { opacity: 0, y: 20 },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.65, delay, ease: [0.22, 1, 0.36, 1] },
-        };
+  useEffect(() => {
+    if (!sectionRef.current) return undefined;
 
-  const heroImages = [
-    {
-      src: '/images/company-enterprises.svg',
-      alt: 'Warehouse professional checking inventory between tall industrial storage racks',
-      label: 'Supplies',
-    },
-    {
-      src: '/images/company-facility.svg',
-      alt: 'Facility technician servicing rooftop air-conditioning equipment',
-      label: 'Facility Solutions',
-    },
-    {
-      src: '/images/company-vision-tech.svg',
-      alt: 'Technology professional reviewing server racks and network connections',
-      label: 'Technology',
-    },
-  ];
+    const mm = gsap.matchMedia();
 
-  const heroStats = [
-    { value: '2018', label: 'Established' },
-    { value: '4', label: 'Branches' },
-    { value: '100+', label: 'Clients' },
-    { value: '8+', label: 'States Served' },
-  ];
+    // Full choreography only when reduced motion is not requested
+    mm.add(
+      {
+        desktop: '(min-width: 768px) and (prefers-reduced-motion: no-preference)',
+        mobile: '(max-width: 767px) and (prefers-reduced-motion: no-preference)',
+      },
+      (context) => {
+        const { desktop } = context.conditions;
+
+        // -----------------------------------------------------------------
+        // 1. Entrance timeline (load): heading upward mask reveal, desc, CTA
+        // -----------------------------------------------------------------
+        const introTl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+
+        introTl
+          .from(eyebrowRef.current, {
+            opacity: 0,
+            y: 16,
+            duration: 0.65,
+          })
+          .from(
+            [headingLine1Ref.current, headingLine2Ref.current],
+            {
+              yPercent: 112,
+              opacity: 0,
+              duration: 0.9,
+              stagger: 0.14,
+              ease: 'power4.out',
+            },
+            '-=0.35'
+          )
+          .from(
+            dividerRef.current,
+            {
+              scaleX: 0,
+              opacity: 0,
+              duration: 0.65,
+              transformOrigin: 'center center',
+            },
+            '-=0.45'
+          )
+          .from(
+            descriptionRef.current,
+            {
+              opacity: 0,
+              y: 18,
+              duration: 0.72,
+            },
+            '-=0.38'
+          )
+          .from(
+            ctaRef.current,
+            {
+              opacity: 0,
+              y: 16,
+              scale: 0.96,
+              duration: 0.65,
+            },
+            '-=0.4'
+          )
+          .from(
+            scrollHintRef.current,
+            {
+              opacity: 0,
+              y: 18,
+              duration: 0.65,
+            },
+            '-=0.35'
+          );
+
+        // Subtle, calm pulse on the scroll indicator dot
+        if (scrollDotRef.current) {
+          gsap.to(scrollDotRef.current, {
+            y: 6,
+            opacity: 0.4,
+            duration: 1.5,
+            repeat: -1,
+            yoyo: true,
+            ease: 'sine.inOut',
+          });
+        }
+
+        // -----------------------------------------------------------------
+        // 2. Pinned scroll-scrubbed timeline: zoom bg, fade content,
+        //    dark scrim transition into #about (#070d18)
+        // -----------------------------------------------------------------
+        const scrollTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top top',
+            end: desktop ? '+=95%' : '+=55%',
+            pin: true,
+            anticipatePin: 1,
+            scrub: 0.85,
+            invalidateOnRefresh: true,
+          },
+        });
+
+        // Slowly zoom & drift corporate building background while scrolling
+        scrollTl.to(
+          bgImageRef.current,
+          {
+            scale: desktop ? 1.24 : 1.16,
+            yPercent: desktop ? 8 : 5,
+            ease: 'none',
+          },
+          0
+        );
+
+        // Smooth transition scrim fading hero gently toward clean white #about
+        scrollTl.to(
+          transitionScrimRef.current,
+          {
+            opacity: 0.72,
+            ease: 'power1.inOut',
+          },
+          0.1
+        );
+
+        // Hero content moves upward & fades out cleanly during scroll
+        scrollTl.to(
+          contentGroupRef.current,
+          {
+            y: desktop ? -96 : -56,
+            opacity: 0,
+            scale: 0.97,
+            ease: 'power2.in',
+          },
+          0
+        );
+
+        // Scroll indicator exits first
+        scrollTl.to(
+          scrollHintRef.current,
+          {
+            y: 18,
+            opacity: 0,
+            duration: 0.35,
+            ease: 'power1.in',
+          },
+          0
+        );
+      },
+      sectionRef.current
+    );
+
+    // Refresh ScrollTrigger once images/fonts settle so pin spacing is exact
+    const refreshId = window.setTimeout(() => ScrollTrigger.refresh(), 250);
+
+    return () => {
+      window.clearTimeout(refreshId);
+      mm.revert();
+    };
+  }, []);
 
   return (
     <section
       id="home"
-      className="relative flex min-h-[82svh] flex-col justify-start overflow-hidden bg-navy-900 pt-20 text-white"
+      ref={sectionRef}
+      className="relative flex min-h-[100svh] flex-col justify-between overflow-x-clip overflow-y-hidden bg-[#101e35] pt-[5.25rem] text-white"
     >
-      {/* Realistic corporate architecture background with subtle zoom */}
-      <motion.img
+      {/* Full-bleed corporate building background with GSAP scrubbed zoom */}
+      <img
+        ref={bgImageRef}
         src="/images/hero-corporate.jpg"
         alt=""
         aria-hidden="true"
-        initial={shouldReduceMotion ? {} : { scale: 1.07 }}
-        animate={shouldReduceMotion ? {} : { scale: 1 }}
-        transition={{ duration: 1.8, ease: [0.22, 1, 0.36, 1] }}
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+        className="pointer-events-none absolute inset-0 h-full w-full scale-[1.03] object-cover object-center will-change-transform"
       />
 
-      {/* Deep navy overlay for executive contrast */}
+      {/* Clean, clear deep navy overlay so the building stays crisp and vivid */}
       <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-navy-950/94 via-navy-900/86 to-navy-900/68"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0e1f38]/76 via-[#102542]/60 to-[#0f213b]/80"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-navy-950/60 via-transparent to-navy-950/85"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(16,37,66,0.12)_0%,rgba(10,22,40,0.62)_85%)]"
         aria-hidden="true"
       />
 
-      {/* Subtle animated wing line accent */}
+      {/* Smooth scroll-transition scrim blending seamlessly into dark-navy Visiting Card banner */}
+      <div
+        ref={transitionScrimRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#102542]/50 via-[#101e35]/78 to-[#101e35] opacity-0 will-change-[opacity]"
+      />
+
+      {/* Subtle animated wing SVG */}
       <HeroWingBackground />
 
-      <div className="relative z-10 mx-auto grid w-full max-w-[1440px] items-start gap-x-12 gap-y-10 px-4 pb-12 pt-4 sm:px-6 sm:pb-14 sm:pt-6 lg:grid-cols-12 lg:gap-x-10 lg:pb-16 lg:pt-8 xl:px-10 xl:pb-20 xl:pt-10">
-        <div className="max-w-3xl lg:col-span-6">
-          <motion.div {...fadeUp(0.06)} className="mb-6 inline-flex items-center gap-3">
-            <span className="h-[2px] w-10 bg-gold-500" aria-hidden="true" />
-            <span className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-400">
-              Supplies · Facility Solutions · Technology
-            </span>
-          </motion.div>
-
-          <motion.h1
-            {...fadeUp(0.14)}
-            className="font-display text-4xl font-bold leading-[1.09] tracking-tight text-white text-balance sm:text-5xl lg:text-[3.15rem] xl:text-[3.55rem]"
-          >
-            One Trusted Group. Three Specialized Companies. Multiple Solutions.
-          </motion.h1>
-
-          <motion.p
-            {...fadeUp(0.24)}
-            className="mt-6 max-w-2xl text-base leading-relaxed text-slate-200 sm:text-lg"
-          >
-            Eagle Group brings together specialized expertise across industrial supplies,
-            facility management, and technology solutions, delivering dependable business
-            solutions through its group companies.
-          </motion.p>
-
-          <motion.div
-            {...fadeUp(0.34)}
-            className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center"
-          >
-            <a
-              href="#companies"
-              className="group inline-flex w-full items-center justify-center gap-2.5 rounded-md bg-gold-500 px-7 py-3.5 text-sm font-semibold text-navy-950 transition-all duration-200 hover:bg-gold-400 sm:w-auto"
-            >
-              Explore Our Companies
-              <ArrowRight
-                className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
-                aria-hidden="true"
-              />
-            </a>
-
-            <a
-              href="#contact"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-white/30 bg-navy-950/40 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-200 hover:border-gold-400 hover:bg-white/10 hover:text-gold-300 sm:w-auto"
-            >
-              Get in Touch
-            </a>
-          </motion.div>
+      {/* Main Centered Cinematic Content */}
+      <div
+        ref={contentGroupRef}
+        className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-5 py-14 text-center will-change-transform sm:px-8 lg:py-20"
+      >
+        <div
+          ref={eyebrowRef}
+          className="mb-6 inline-flex items-center gap-3"
+        >
+          <span className="h-[2px] w-9 bg-gold-500" aria-hidden="true" />
+          <span className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-gold-400 sm:text-xs">
+            Supplies · Facility Solutions · Technology
+          </span>
         </div>
 
-        {/* Three-company visual: helps visitors understand Eagle Group's
-            supplies, facility, and technology businesses at a glance. */}
-        <motion.div
-          {...fadeUp(0.42)}
-          className="relative mx-auto mt-3 w-full max-w-2xl lg:col-span-6 lg:mt-8 lg:max-w-none"
-          aria-label="Eagle Group companies"
-        >
-          <div className="relative rounded-[2rem] border border-gold-500/25 bg-white/5 p-3 shadow-2xl shadow-navy-950/20 backdrop-blur-[2px] sm:p-4">
-            <div className="grid grid-cols-3 items-stretch gap-2.5 sm:gap-4">
-              {heroImages.map((image, index) => (
-              <motion.figure
-                key={image.src}
-                {...fadeUp(0.48 + index * 0.1)}
-                className="flex h-full flex-col overflow-hidden rounded-2xl border border-white/20 bg-navy-950/70 shadow-2xl shadow-navy-950/40"
-              >
-                <img
-                  src={image.src}
-                  alt={image.alt}
-                  className="aspect-[421/488] w-full object-cover object-center"
-                />
-                <figcaption className="flex min-h-11 flex-1 items-center justify-center px-2 py-2.5 text-center text-[0.65rem] font-semibold uppercase leading-tight tracking-[0.1em] text-slate-100 sm:min-h-12 sm:px-3 sm:py-3 sm:text-xs">
-                  {image.label}
-                </figcaption>
-              </motion.figure>
-              ))}
-            </div>
-          </div>
-          <p className="relative mt-4 text-center text-sm font-medium text-slate-200">
-            Three specialized companies, working together under one trusted group.
-          </p>
-        </motion.div>
-
-        <motion.div
-          {...fadeUp(0.72)}
-          className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-12 lg:grid-cols-4"
-          aria-label="Eagle Groups achievements"
-        >
-          {heroStats.map((stat, index) => (
-            <motion.div
-              key={stat.label}
-              {...fadeUp(0.78 + index * 0.08)}
-              className="group relative overflow-hidden rounded-[1.6rem] border border-gold-500/25 bg-navy-950/55 px-4 py-5 text-center shadow-xl shadow-navy-950/30 backdrop-blur-md transition-colors duration-300 hover:border-gold-400/60 hover:bg-navy-900/70 sm:py-6"
+        {/* Masked upward text reveal heading */}
+        <h1 className="font-display text-[2.1rem] font-extrabold uppercase leading-[1.06] tracking-[0.04em] text-white sm:text-6xl lg:text-[4.65rem] xl:text-[5.2rem]">
+          <span className="block overflow-hidden pb-1">
+            <span ref={headingLine1Ref} className="block whitespace-nowrap will-change-transform">
+              EXCELLENCE IN
+            </span>
+          </span>
+          <span className="block overflow-hidden pb-1">
+            <span
+              ref={headingLine2Ref}
+              className="text-gold-gradient block whitespace-nowrap will-change-transform"
             >
-              <span
-                className="mx-auto mb-4 block h-[2px] w-10 bg-gold-500 transition-all duration-300 group-hover:w-14"
-                aria-hidden="true"
-              />
-              <p className="font-display text-4xl font-bold leading-none tracking-tight text-gold-400 sm:text-5xl">
-                {stat.value}
-              </p>
-              <p className="mt-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-100 sm:text-sm">
-                {stat.label}
-              </p>
-            </motion.div>
-          ))}
-        </motion.div>
+              EVERY SERVICE
+            </span>
+          </span>
+        </h1>
+
+        <span
+          ref={dividerRef}
+          aria-hidden="true"
+          className="gold-hairline mt-6 block h-[2px] w-40 will-change-transform sm:w-56"
+        />
+
+        <p
+          ref={descriptionRef}
+          className="mt-6 max-w-2xl text-base leading-relaxed text-slate-200/95 sm:text-lg"
+        >
+          Eagle Group unites three specialized companies — Eagle Enterprises, Eagle Global
+          Facility Solution Pvt. Ltd., and Eagle Vision Tech — delivering dependable industrial
+          supplies, integrated facility management, and modern technology solutions.
+        </p>
+
+        <div
+          ref={ctaRef}
+          className="mt-9 flex w-full flex-col items-center justify-center gap-4 will-change-transform sm:w-auto sm:flex-row"
+        >
+          <a
+            href="#about"
+            className="group inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-gold-500 px-8 py-4 text-sm font-bold uppercase tracking-[0.12em] text-[#050911] shadow-[0_14px_40px_-10px_rgba(208,172,81,0.65)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-gold-300 sm:w-auto"
+          >
+            Explore More
+            <ArrowRight
+              className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+              aria-hidden="true"
+            />
+          </a>
+
+          <a
+            href="#companies"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-gold-500/45 bg-[#050911]/60 px-8 py-4 text-sm font-semibold uppercase tracking-[0.12em] text-gold-300 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-gold-300 hover:bg-gold-500/15 hover:text-white sm:w-auto"
+          >
+            Our Companies
+          </a>
+        </div>
       </div>
+
+      {/* Scroll-Down Indicator */}
+      <div className="relative z-10 mx-auto w-full max-w-6xl px-5 pb-8 sm:px-8">
+        <div ref={scrollHintRef} className="flex justify-center will-change-transform">
+          <a
+            href="#visiting-cards"
+            aria-label="Scroll down to Business Card section"
+            className="group inline-flex flex-col items-center gap-1.5 text-gold-300/85 transition-colors hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
+          >
+            <span className="text-[0.64rem] font-semibold uppercase tracking-[0.28em]">
+              Scroll Down
+            </span>
+            <span className="flex h-9 w-6 items-start justify-center rounded-full border border-gold-400/60 p-1.5">
+              <span
+                ref={scrollDotRef}
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full bg-gold-400 will-change-transform"
+              />
+            </span>
+            <ChevronDown
+              className="h-3.5 w-3.5 text-gold-400 transition-transform duration-200 group-hover:translate-y-0.5"
+              aria-hidden="true"
+            />
+          </a>
+        </div>
+      </div>
+
+      {/* Clean subtle white edge connecting smoothly into About Us */}
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-gold-500/70 via-gold-400 to-gold-500/70"
+        aria-hidden="true"
+      />
     </section>
   );
 }

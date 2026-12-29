@@ -34,6 +34,10 @@ import {
   VISITING_CARD_TEMPLATES,
   getVisitingCardTheme,
 } from '../../lib/visitingCardDesign';
+import {
+  resolveSideDesigns,
+  defaultContactItems,
+} from '../../lib/visitingCardSideDesign';
 import { ConfirmDialog } from './ConfirmDialog';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -354,6 +358,39 @@ export function AdminVisitingCardsTab({
     []
   );
 
+  // Build side design objects from form values (Stage A)
+  const sideDesigns = useMemo(() =>
+    resolveSideDesigns({
+      template_id: form.template_id || DEFAULT_VISITING_CARD_DESIGN.template_id,
+      color_theme: form.color_theme || DEFAULT_VISITING_CARD_DESIGN.color_theme,
+      primary_color: form.primary_color || DEFAULT_VISITING_CARD_DESIGN.primary_color,
+      secondary_color: form.secondary_color || DEFAULT_VISITING_CARD_DESIGN.secondary_color,
+      accent_color: form.accent_color || DEFAULT_VISITING_CARD_DESIGN.accent_color,
+      text_color: form.text_color || DEFAULT_VISITING_CARD_DESIGN.text_color,
+      gradient_angle: Number.isFinite(Number(form.gradient_angle)) ? Number(form.gradient_angle) : 135,
+      font_style: form.font_style || DEFAULT_VISITING_CARD_DESIGN.font_style,
+      alignment: form.alignment || DEFAULT_VISITING_CARD_DESIGN.alignment,
+      logo_position: form.logo_position || DEFAULT_VISITING_CARD_DESIGN.logo_position,
+      photo_shape: form.photo_shape || DEFAULT_VISITING_CARD_DESIGN.photo_shape,
+      photo_position: form.photo_position || DEFAULT_VISITING_CARD_DESIGN.photo_position,
+      show_logo: Boolean(form.show_logo),
+      show_photo: Boolean(form.show_photo),
+    }),
+    [form]
+  );
+
+  // Build contact presentation references from form values
+  const contactRefs = useMemo(() =>
+    defaultContactItems({
+      phone: form.phone || '',
+      whatsapp: form.whatsapp || '',
+      email: form.email || '',
+      website: form.website || '',
+      address: form.address || '',
+    }),
+    [form]
+  );
+
   const updateForm = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
   const applyColorTheme = (themeId) => {
@@ -437,7 +474,6 @@ export function AdminVisitingCardsTab({
     setFiles({ front: null, back: null, original: null, photo: null, logo: null });
     setEditing(null);
     setForm(EMPTY_FORM);
-    setPreviewFlipped(false);
   };
 
   const startEdit = (card) => {
@@ -564,7 +600,7 @@ export function AdminVisitingCardsTab({
         secondary_color: form.secondary_color,
         accent_color: form.accent_color,
         text_color: form.text_color,
-        gradient_angle: Number(form.gradient_angle) || 0,
+        gradient_angle: Number.isFinite(Number(form.gradient_angle)) ? Number(form.gradient_angle) : 135,
         font_style: form.font_style,
         alignment: form.alignment,
         logo_position: form.logo_position,
@@ -581,13 +617,45 @@ export function AdminVisitingCardsTab({
         original_file_name: files.original?.file?.name || editing?.original_file_name || '',
         original_file_type: files.original ? normalizedMimeType(files.original.file) : editing?.original_file_type || '',
         original_file_size_bytes: files.original?.file?.size || editing?.original_file_size_bytes || 0,
+        front_design: sideDesigns.front,
+        back_design: sideDesigns.back,
+        contact_items: contactRefs,
       };
 
       setFormStatus({ type: 'info', message: form.is_published ? 'Saving and publishing the visiting card…' : 'Saving the hidden visiting-card draft…' });
-      const saved = await onSaveCard(editing?.id || null, payload);
-      if (!saved) {
-        if (uploadedPaths.length) await supabase.storage.from('site-media').remove(uploadedPaths);
-        failSubmit('The files reached Storage, but Supabase could not save/publish the card record. The uploaded files were removed so you can safely retry. Please check the red error message and try again.');
+      const result = await onSaveCard(editing?.id || null, payload);
+      const isOk = result && (typeof result === 'object' ? result.ok !== false : Boolean(result));
+      if (!isOk) {
+        const dbErr = result && typeof result === 'object' ? result.error : null;
+        console.error('[Visiting Card Save Failed]', {
+          step: 'visiting_cards_save',
+          payloadKeys: Object.keys(payload),
+          error: dbErr || result,
+        });
+        if (uploadedPaths.length) {
+          const { error: cleanupError } = await supabase.storage
+            .from('site-media')
+            .remove(uploadedPaths);
+          if (cleanupError) {
+            console.error('[Visiting Card Orphan Cleanup Error]', {
+              paths: uploadedPaths,
+              error: cleanupError,
+            });
+          }
+        }
+        const detailsText = dbErr
+          ? [
+              dbErr.message || 'Database rejected the visiting card record.',
+              dbErr.code ? `Code: ${dbErr.code}` : '',
+              dbErr.details ? `Details: ${dbErr.details}` : '',
+              dbErr.hint ? `Hint: ${dbErr.hint}` : '',
+            ]
+              .filter(Boolean)
+              .join(' | ')
+          : 'The files reached Storage, but Supabase could not save/publish the card record.';
+        failSubmit(
+          `Database save failed — ${detailsText}${uploadedPaths.length ? ' (Newly uploaded files were removed so you can safely retry.)' : ''}`
+        );
         return;
       }
 
@@ -599,7 +667,14 @@ export function AdminVisitingCardsTab({
           backUpload ? editing.back_image_path : '',
           originalUpload ? editing.original_file_path : '',
         ].filter(Boolean);
-        if (replacedPaths.length) await supabase.storage.from('site-media').remove(replacedPaths);
+        if (replacedPaths.length) {
+          const { error: removeOldError } = await supabase.storage
+            .from('site-media')
+            .remove(replacedPaths);
+          if (removeOldError) {
+            console.warn('[Visiting Card Old File Cleanup Warning]', removeOldError);
+          }
+        }
       }
       const wasPublished = form.is_published;
       resetForm();
@@ -610,7 +685,21 @@ export function AdminVisitingCardsTab({
           : 'Visiting card saved as a hidden draft. Publish it from the uploaded cards list when ready. The form is ready to add another card.',
       });
     } catch (error) {
-      if (uploadedPaths.length) await supabase.storage.from('site-media').remove(uploadedPaths);
+      console.error('[Visiting Card Upload Exception]', {
+        message: error?.message,
+        code: error?.code,
+        details: error?.details,
+        hint: error?.hint,
+        error,
+      });
+      if (uploadedPaths.length) {
+        const { error: cleanupError } = await supabase.storage
+          .from('site-media')
+          .remove(uploadedPaths);
+        if (cleanupError) {
+          console.error('[Visiting Card Orphan Cleanup Error]', cleanupError);
+        }
+      }
       failSubmit(`Visiting card upload failed: ${error.message}`);
     } finally {
       setSaving(false);

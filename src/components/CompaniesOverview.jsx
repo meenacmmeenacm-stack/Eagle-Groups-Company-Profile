@@ -1,122 +1,187 @@
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
-import { siteContent } from '../data/siteContent';
 import { useSiteData } from '../context/SiteDataContext';
+import { gsap } from '../lib/gsap';
+
+const DEFAULT_LOGOS = {
+  'eagle-enterprises': '/eagle-enterprises-logo.jpg',
+  'eagle-global-facility-solution': '/eagle-crest.png',
+  'eagle-vision-tech': '/eagle-crest.png',
+};
 
 /**
- * Premium "Three Specialized Companies. One Trusted Group." showcase.
- * - Large portrait company visuals with numbered badges, icons, and hover zoom
- * - Staggered scroll-triggered entrance honoring prefers-reduced-motion
- * - Full-card clickable navigation:
- *     01 Eagle Enterprises -> /eagle-enterprises ("View Services")
- *     02 Eagle Global Facility Solution Pvt. Ltd. -> https://eagle-fms.com/ ("View Official Website")
- *     03 Eagle Vision Tech -> https://eaglevisiontech.in/ ("View Official Website")
- * - Responsive: 3 columns desktop (lg), 2 columns tablet (md), 1 column mobile
+ * Premium "Our Group Companies" showcase on the homepage.
+ * - Three cards in one row on desktop, two on tablet, stacked on mobile
+ * - Uses actual existing company names, logos, images, descriptions & URLs:
+ *     01 Eagle Enterprises -> /eagle-enterprises
+ *     02 Eagle Global Facility Solution Pvt. Ltd. -> https://eagle-fms.com/
+ *     03 Eagle Vision Tech -> https://eaglevisiontech.in/
+ * - GSAP ScrollTrigger staggered entrance honoring prefers-reduced-motion
  */
 export function CompaniesOverview() {
-  const { companiesSection } = siteContent;
   const { companies } = useSiteData();
-  const shouldReduceMotion = useReducedMotion();
+  const sectionRef = useRef(null);
+  const hairlineRef = useRef(null);
+  const headerRef = useRef(null);
+  const gridRef = useRef(null);
 
-  const headerMotion = (delay = 0, y = 14) =>
-    shouldReduceMotion
-      ? {}
-      : {
-          initial: { opacity: 0, y },
-          whileInView: { opacity: 1, y: 0 },
-          viewport: { once: true, amount: 'some' },
-          transition: { duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] },
-        };
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return undefined;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || typeof IntersectionObserver === 'undefined') {
+      return undefined;
+    }
+
+    let animated = false;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (animated || !entries.some((entry) => entry.isIntersecting)) return;
+        animated = true;
+        observer.disconnect();
+
+        if (hairlineRef.current) {
+          gsap.fromTo(
+            hairlineRef.current,
+            { scaleX: 0, transformOrigin: 'center center' },
+            { scaleX: 1, duration: 0.85, ease: 'power3.out', clearProps: 'transform' }
+          );
+        }
+        if (headerRef.current) {
+          gsap.fromTo(
+            headerRef.current.children,
+            { y: 20 },
+            { y: 0, duration: 0.65, stagger: 0.08, ease: 'power2.out', clearProps: 'transform' }
+          );
+        }
+        if (gridRef.current) {
+          gsap.fromTo(
+            gridRef.current.children,
+            { y: 28 },
+            { y: 0, duration: 0.72, stagger: 0.12, ease: 'power2.out', clearProps: 'transform' }
+          );
+        }
+      },
+      { threshold: 0.04, rootMargin: '80px 0px' }
+    );
+    observer.observe(el);
+
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <section
       id="companies"
-      className="relative overflow-hidden border-b border-line-subtle bg-surface-muted py-20 lg:py-28"
+      ref={sectionRef}
+      className="relative overflow-hidden bg-white py-20 text-navy-900 lg:py-28"
     >
-      {/* Subtle ambient decorative glow */}
+      {/* Subtle top hairline */}
       <div
-        className="pointer-events-none absolute -top-32 right-0 h-80 w-80 rounded-full opacity-40 blur-3xl"
-        style={{
-          background:
-            'radial-gradient(circle, rgba(200,162,74,0.18) 0%, rgba(245,247,250,0) 70%)',
-        }}
+        ref={hairlineRef}
+        className="pointer-events-none absolute inset-x-0 top-0 h-px gold-hairline will-change-transform"
         aria-hidden="true"
       />
 
       <div className="relative z-10 mx-auto max-w-7xl px-6 lg:px-10">
         {/* Heading Block */}
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div
+          ref={headerRef}
+          className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between"
+        >
           <div className="max-w-2xl">
-            <motion.div
-              {...headerMotion(0, 8)}
-              className="mb-3.5 inline-flex items-center gap-3"
-            >
-              <span className="h-[2px] w-9 bg-gold-500" aria-hidden="true" />
-              <span className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-600">
-                {companiesSection.eyebrow}
+            <div className="mb-3.5 inline-flex items-center gap-3">
+              <span className="h-[2px] w-10 bg-gold-500" aria-hidden="true" />
+              <span className="text-xs font-semibold uppercase tracking-[0.24em] text-gold-700">
+                One Group · Three Companies
               </span>
-            </motion.div>
+            </div>
 
-            <motion.h2
-              {...headerMotion(0.08, 12)}
-              className="font-display text-3xl font-bold leading-[1.14] tracking-tight text-navy-900 sm:text-4xl lg:text-[2.65rem]"
-            >
-              {companiesSection.title}
-            </motion.h2>
+            <h2 className="font-display text-3xl font-extrabold leading-[1.1] tracking-tight text-navy-900 sm:text-4xl lg:text-[2.9rem]">
+              Our Group{' '}
+              <span className="font-editorial italic font-semibold tracking-normal text-gold-gradient-dark">
+                Companies
+              </span>
+            </h2>
           </div>
 
-          <motion.p
-            {...headerMotion(0.16, 18)}
-            className="max-w-md text-sm leading-relaxed text-ink-secondary sm:text-base"
-          >
-            {companiesSection.subtitle}
-          </motion.p>
+          <p className="max-w-md text-sm leading-relaxed text-slate-600 sm:text-base">
+            Three specialized companies united under Eagle Group, each delivering dedicated
+            expertise across supplies, facility management, and technology.
+          </p>
         </div>
 
-        {/* Company Cards Grid: 1 col mobile, 2 cols tablet, 3 cols desktop */}
-        <div className="mt-12 grid grid-cols-1 gap-7 md:grid-cols-2 lg:mt-14 lg:grid-cols-3 lg:gap-8">
+        {/* Three Company Cards Grid */}
+        <div
+          ref={gridRef}
+          className="mt-14 grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3 lg:gap-8"
+        >
           {companies.map((company, idx) => {
             const isExternal = Boolean(company.externalUrl);
-            const actionLabel = isExternal
-              ? companiesSection.viewWebsiteLabel
-              : companiesSection.viewServicesLabel;
+            const logoSrc =
+              company.fullLogoSrc || DEFAULT_LOGOS[company.slug] || '/eagle-crest.png';
+            const cardIndex = String(idx + 1).padStart(2, '0');
 
             const cardClass =
-              'group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm shadow-navy-900/5 transition-all duration-300 ease-out hover:-translate-y-2 hover:border-gold-500 hover:shadow-2xl hover:shadow-navy-900/12 focus-visible:-translate-y-2 focus-visible:border-gold-500 focus-visible:shadow-2xl focus-visible:shadow-navy-900/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500';
+              'group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 ease-out hover:-translate-y-2 hover:border-gold-500 hover:shadow-xl hover:shadow-navy-900/10 focus-visible:-translate-y-2 focus-visible:border-gold-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500';
 
             const innerContent = (
               <>
-                {/* Top visual frame: each panel from the supplied three-company image
-                    already includes its number and service icon. */}
-                <div className="relative aspect-[421/488] w-full overflow-hidden bg-white">
+                {/* Top animated gold accent edge */}
+                <span
+                  className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[3px] origin-left scale-x-0 bg-gradient-to-r from-gold-600 via-gold-400 to-gold-500 transition-transform duration-500 ease-out group-hover:scale-x-100 group-focus-visible:scale-x-100"
+                  aria-hidden="true"
+                />
+
+                {/* Industry-related visual with hover zoom */}
+                <div className="relative aspect-[421/488] w-full overflow-hidden bg-slate-100">
                   {company.cardImage && (
                     <img
                       src={company.cardImage}
                       alt={company.cardImageAlt || company.name}
                       loading="lazy"
-                      className={`h-full w-full object-cover object-center ${
-                        shouldReduceMotion
-                          ? ''
-                          : 'transition-transform duration-500 ease-out group-hover:scale-105 group-focus-visible:scale-105'
-                      }`}
+                      decoding="async"
+                      style={{ objectPosition: company.cardImagePosition || 'center' }}
+                      className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105 group-focus-visible:scale-105"
                     />
                   )}
+                  <div
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-950/60 via-transparent to-transparent"
+                    aria-hidden="true"
+                  />
+
+                  {/* Subtle company number pill */}
+                  <span className="absolute right-4 top-4 rounded-full border border-white/60 bg-navy-900/80 px-3 py-1 font-numeric text-xs font-bold tracking-widest text-gold-300 backdrop-blur">
+                    {cardIndex}
+                  </span>
+
+                  {/* Actual Company Logo badge */}
+                  <div className="absolute bottom-4 left-5 flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-gold-400/60 bg-white p-1.5 shadow-lg shadow-navy-950/25 transition-transform duration-300 group-hover:scale-105">
+                    <img
+                      src={logoSrc}
+                      alt={`${company.name} logo`}
+                      className="h-full w-full object-contain"
+                      loading="lazy"
+                    />
+                  </div>
                 </div>
 
-                {/* Animated Gold Accent Line */}
+                {/* Gold divider rule */}
                 <span
-                  className="h-[3px] w-full origin-left scale-x-0 bg-gradient-to-r from-navy-900 via-gold-500 to-gold-400 transition-transform duration-300 ease-out group-hover:scale-x-100 group-focus-visible:scale-x-100"
+                  className="h-[1px] w-full bg-gradient-to-r from-gold-500/70 via-gold-300/40 to-transparent"
                   aria-hidden="true"
                 />
 
                 {/* Card Body */}
                 <div className="flex flex-1 flex-col p-6 sm:p-7">
-                  <p className="text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-gold-600">
+                  <p className="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-gold-700">
                     {company.heroTagline}
                   </p>
 
-                  <h3 className="mt-2 font-display text-xl font-bold leading-snug tracking-tight text-navy-900 text-balance lg:text-[1.3rem]">
+                  <h3 className="mt-2 font-display text-xl font-bold leading-snug tracking-tight text-navy-900 text-balance">
                     {company.name.endsWith('Pvt. Ltd.') ? (
                       <>
                         {company.name.slice(0, -'Pvt. Ltd.'.length)}
@@ -127,13 +192,13 @@ export function CompaniesOverview() {
                     )}
                   </h3>
 
-                  <p className="mt-3 flex-1 text-sm leading-relaxed text-ink-secondary sm:text-[0.95rem]">
+                  <p className="mt-3 flex-1 text-sm leading-relaxed text-slate-600">
                     {company.oneLineDescription}
                   </p>
 
                   <div className="mt-6 pt-1">
-                    <span className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-navy-900 px-5 py-3 text-sm font-semibold text-white transition-all duration-200 group-hover:bg-gold-500 group-hover:text-navy-950 group-focus-visible:bg-gold-500 group-focus-visible:text-navy-950 sm:w-auto">
-                      {actionLabel}
+                    <span className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-6 py-3 text-xs font-bold uppercase tracking-[0.12em] text-white shadow-sm transition-all duration-200 group-hover:bg-gold-500 group-hover:text-navy-950 group-focus-visible:bg-gold-500 group-focus-visible:text-navy-950 sm:w-auto">
+                      Explore More
                       <ArrowRight
                         className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1.5 group-focus-visible:translate-x-1.5"
                         aria-hidden="true"
@@ -145,26 +210,11 @@ export function CompaniesOverview() {
             );
 
             return (
-              <motion.div
-                key={company.slug}
-                {...(shouldReduceMotion
-                  ? {}
-                  : {
-                      initial: { opacity: 0, y: 24 },
-                      whileInView: { opacity: 1, y: 0 },
-                      viewport: { once: true, amount: 'some' },
-                      transition: {
-                        duration: 0.58,
-                        delay: idx * 0.1,
-                        ease: [0.22, 1, 0.36, 1],
-                      },
-                    })}
-                className="h-full"
-              >
+              <div key={company.slug} className="h-full will-change-transform">
                 {isExternal ? (
                   <a
                     href={company.externalUrl}
-                    aria-label={`${company.name} — ${actionLabel}`}
+                    aria-label={`${company.name} — Explore More`}
                     className={cardClass}
                   >
                     {innerContent}
@@ -172,13 +222,13 @@ export function CompaniesOverview() {
                 ) : (
                   <Link
                     to={company.route}
-                    aria-label={`${company.name} — ${actionLabel}`}
+                    aria-label={`${company.name} — Explore More`}
                     className={cardClass}
                   >
                     {innerContent}
                   </Link>
                 )}
-              </motion.div>
+              </div>
             );
           })}
         </div>
