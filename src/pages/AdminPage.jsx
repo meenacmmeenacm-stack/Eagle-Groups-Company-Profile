@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -35,26 +35,72 @@ import {
 import { EagleLogo } from '../components/EagleLogo';
 import { PageMeta } from '../components/PageMeta';
 import { AdminLogin } from '../components/admin/AdminLogin';
-import { AdminDashboardTab } from '../components/admin/AdminDashboardTab';
-import { AdminCompaniesTab } from '../components/admin/AdminCompaniesTab';
-import { AdminHomePageTab } from '../components/admin/AdminHomePageTab';
-import { AdminAboutTab } from '../components/admin/AdminAboutTab';
-import { AdminEscalationTab } from '../components/admin/AdminEscalationTab';
-import { Admin3DProfileTab } from '../components/admin/Admin3DProfileTab';
-import { AdminItemsTab } from '../components/admin/AdminItemsTab';
-import { AdminEnquiriesTab } from '../components/admin/AdminEnquiriesTab';
-import { AdminCustomersTab } from '../components/admin/AdminCustomersTab';
-import { AdminReportsTab } from '../components/admin/AdminReportsTab';
-import { AdminFeedbackTab } from '../components/admin/AdminFeedbackTab';
-import { AdminBrochuresTab } from '../components/admin/AdminBrochuresTab';
-import { AdminPresentationsTab } from '../components/admin/AdminPresentationsTab';
-import { AdminVisitingCardsTab } from '../components/admin/AdminVisitingCardsTab';
-import { AdminMediaTab } from '../components/admin/AdminMediaTab';
-import { AdminBannersTab } from '../components/admin/AdminBannersTab';
-import { AdminSeoTab } from '../components/admin/AdminSeoTab';
-import { AdminUsersTab } from '../components/admin/AdminUsersTab';
-import { AdminSettingsTab } from '../components/admin/AdminSettingsTab';
-import { AdminActivityLogsTab } from '../components/admin/AdminActivityLogsTab';
+const AdminDashboardTab = lazy(() =>
+  import('../components/admin/AdminDashboardTab').then((m) => ({ default: m.AdminDashboardTab }))
+);
+const AdminCompaniesTab = lazy(() =>
+  import('../components/admin/AdminCompaniesTab').then((m) => ({ default: m.AdminCompaniesTab }))
+);
+const AdminHomePageTab = lazy(() =>
+  import('../components/admin/AdminHomePageTab').then((m) => ({ default: m.AdminHomePageTab }))
+);
+const AdminAboutTab = lazy(() =>
+  import('../components/admin/AdminAboutTab').then((m) => ({ default: m.AdminAboutTab }))
+);
+const AdminEscalationTab = lazy(() =>
+  import('../components/admin/AdminEscalationTab').then((m) => ({ default: m.AdminEscalationTab }))
+);
+const Admin3DProfileTab = lazy(() =>
+  import('../components/admin/Admin3DProfileTab').then((m) => ({ default: m.Admin3DProfileTab }))
+);
+const AdminItemsTab = lazy(() =>
+  import('../components/admin/AdminItemsTab').then((m) => ({ default: m.AdminItemsTab }))
+);
+const AdminEnquiriesTab = lazy(() =>
+  import('../components/admin/AdminEnquiriesTab').then((m) => ({ default: m.AdminEnquiriesTab }))
+);
+const AdminCustomersTab = lazy(() =>
+  import('../components/admin/AdminCustomersTab').then((m) => ({ default: m.AdminCustomersTab }))
+);
+const AdminReportsTab = lazy(() =>
+  import('../components/admin/AdminReportsTab').then((m) => ({ default: m.AdminReportsTab }))
+);
+const AdminFeedbackTab = lazy(() =>
+  import('../components/admin/AdminFeedbackTab').then((m) => ({ default: m.AdminFeedbackTab }))
+);
+const AdminBrochuresTab = lazy(() =>
+  import('../components/admin/AdminBrochuresTab').then((m) => ({ default: m.AdminBrochuresTab }))
+);
+const AdminPresentationsTab = lazy(() =>
+  import('../components/admin/AdminPresentationsTab').then((m) => ({
+    default: m.AdminPresentationsTab,
+  }))
+);
+const AdminVisitingCardsTab = lazy(() =>
+  import('../components/admin/AdminVisitingCardsTab').then((m) => ({
+    default: m.AdminVisitingCardsTab,
+  }))
+);
+const AdminMediaTab = lazy(() =>
+  import('../components/admin/AdminMediaTab').then((m) => ({ default: m.AdminMediaTab }))
+);
+const AdminBannersTab = lazy(() =>
+  import('../components/admin/AdminBannersTab').then((m) => ({ default: m.AdminBannersTab }))
+);
+const AdminSeoTab = lazy(() =>
+  import('../components/admin/AdminSeoTab').then((m) => ({ default: m.AdminSeoTab }))
+);
+const AdminUsersTab = lazy(() =>
+  import('../components/admin/AdminUsersTab').then((m) => ({ default: m.AdminUsersTab }))
+);
+const AdminSettingsTab = lazy(() =>
+  import('../components/admin/AdminSettingsTab').then((m) => ({ default: m.AdminSettingsTab }))
+);
+const AdminActivityLogsTab = lazy(() =>
+  import('../components/admin/AdminActivityLogsTab').then((m) => ({
+    default: m.AdminActivityLogsTab,
+  }))
+);
 import { useSiteData } from '../context/SiteDataContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
@@ -698,6 +744,13 @@ export function AdminPage() {
             <p className="mb-4 text-xs font-medium text-ink-secondary">Syncing live database…</p>
           )}
 
+          <Suspense
+            fallback={
+              <div className="flex min-h-[240px] items-center justify-center rounded-2xl border border-line-subtle bg-white text-sm font-medium text-ink-secondary">
+                Loading section…
+              </div>
+            }
+          >
           {activeTab === 'dashboard' && (
             <AdminDashboardTab
               pageViews={pageViews}
@@ -1308,6 +1361,7 @@ export function AdminPage() {
           {activeTab === 'reports' && reportsTab === 'activity-logs' && (
             <AdminActivityLogsTab logs={activityLogs} />
           )}
+          </Suspense>
         </main>
       </div>
     </div>

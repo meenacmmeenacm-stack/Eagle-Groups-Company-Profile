@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { siteContent } from '../data/siteContent';
+import { normalizeWebsiteUrl } from '../lib/contactUtils';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 const DEFAULT_HOME_CONTENT = {
@@ -26,12 +27,14 @@ const SiteDataContext = createContext(null);
 export function SiteDataProvider({ children }) {
   const [settings, setSettings] = useState(siteContent.defaultSettings);
   const [homeContent, setHomeContent] = useState(DEFAULT_HOME_CONTENT);
+  const [dbCompanies, setDbCompanies] = useState(null);
   const [dbServices, setDbServices] = useState(null);
   const [dbReferences, setDbReferences] = useState(null);
   const [brochures, setBrochures] = useState([]);
   const [brochuresError, setBrochuresError] = useState('');
   const [presentations, setPresentations] = useState([]);
   const [loading, setLoading] = useState(isSupabaseConfigured);
+  const lastRefreshRef = useRef(0);
 
   const fetchPublicSiteData = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) {
@@ -39,9 +42,10 @@ export function SiteDataProvider({ children }) {
       return;
     }
 
+    lastRefreshRef.current = Date.now();
     setLoading(true);
     try {
-      const [settingsRes, homeRes, servicesRes, refsRes, brochuresRes, presentationsRes] = await Promise.all([
+      const [settingsRes, homeRes, companiesRes, servicesRes, refsRes, brochuresRes, presentationsRes] = await Promise.all([
         supabase
           .from('site_settings')
           .select('address, email, phone, whatsapp_number, hours, facebook_url, instagram_url, linkedin_url, youtube_url, footer_summary, copyright_text')
@@ -52,6 +56,11 @@ export function SiteDataProvider({ children }) {
           .select('*')
           .eq('id', 1)
           .maybeSingle(),
+        supabase
+          .from('companies')
+          .select('slug, name, logo_url, card_image_url, hero_tagline, one_line_description, description, services_summary, contact_email, contact_phone, external_url, is_published, sort_order')
+          .eq('is_published', true)
+          .order('sort_order', { ascending: true }),
         supabase
           .from('company_services')
           .select('id, company_slug, icon, title, description, sort_order, is_published')
@@ -128,6 +137,10 @@ export function SiteDataProvider({ children }) {
         });
       }
 
+      if (!companiesRes.error && Array.isArray(companiesRes.data)) {
+        setDbCompanies(companiesRes.data);
+      }
+
       if (!servicesRes.error && Array.isArray(servicesRes.data)) {
         setDbServices(servicesRes.data);
       }
@@ -168,8 +181,48 @@ export function SiteDataProvider({ children }) {
     fetchPublicSiteData();
   }, [fetchPublicSiteData]);
 
+  // Keep public website URLs and company profile synced when returning from another tab
+  // or when an admin updates public.companies in Supabase.
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return undefined;
+
+    const maybeRefresh = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (Date.now() - lastRefreshRef.current < 4000) return;
+      fetchPublicSiteData();
+    };
+
+    window.addEventListener('focus', maybeRefresh);
+    document.addEventListener('visibilitychange', maybeRefresh);
+
+    let channel = null;
+    try {
+      channel = supabase
+        .channel('public-companies-sync')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'companies' },
+          () => {
+            fetchPublicSiteData();
+          }
+        )
+        .subscribe();
+    } catch {
+      // Realtime optional; focus refresh + manual refresh still update data cleanly.
+    }
+
+    return () => {
+      window.removeEventListener('focus', maybeRefresh);
+      document.removeEventListener('visibilitychange', maybeRefresh);
+      if (channel && supabase) {
+        supabase.removeChannel(channel);
+      }
+    };
+  }, [fetchPublicSiteData]);
+
   const companies = useMemo(() => {
-    return siteContent.companies.map((company) => {
+    const baseList = siteContent.companies.map((company) => {
+      const dbRow = dbCompanies?.find((item) => item.slug === company.slug) || null;
       const override = homeContent.company_cards?.find((card) => card.slug === company.slug);
       const services =
         dbServices !== null
@@ -180,15 +233,36 @@ export function SiteDataProvider({ children }) {
           ? dbReferences.filter((item) => item.company_slug === company.slug)
           : company.sampleReferences;
 
+      // When Supabase has a row for this company, its external_url is the single source of truth
+      // (including empty string "", which reverts the link back to the internal company page).
+      const resolvedExternalUrl = dbRow
+        ? normalizeWebsiteUrl(dbRow.external_url)
+        : company.externalUrl || '';
+
       return {
         ...company,
-        name: override?.name || company.name,
-        oneLineDescription: override?.oneLineDescription || company.oneLineDescription,
+        name: dbRow?.name || override?.name || company.name,
+        heroTagline: dbRow?.hero_tagline || company.heroTagline,
+        oneLineDescription:
+          dbRow?.one_line_description || override?.oneLineDescription || company.oneLineDescription,
+        heroDescription: dbRow?.description || company.heroDescription,
+        fullLogoSrc: dbRow?.logo_url || company.fullLogoSrc,
+        cardImage: dbRow?.card_image_url || company.cardImage,
+        contactEmail: dbRow?.contact_email || '',
+        contactPhone: dbRow?.contact_phone || '',
+        servicesSummary: dbRow?.services_summary || '',
+        externalUrl: resolvedExternalUrl,
+        sortOrder: typeof dbRow?.sort_order === 'number' ? dbRow.sort_order : Number(company.index) || 99,
         services,
         sampleReferences,
       };
     });
-  }, [dbServices, dbReferences, homeContent.company_cards]);
+
+    if (dbCompanies === null) return baseList;
+    const publishedSlugs = new Set(dbCompanies.map((item) => item.slug));
+    const filtered = baseList.filter((company) => publishedSlugs.has(company.slug));
+    return (filtered.length > 0 ? filtered : baseList).sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [dbCompanies, dbServices, dbReferences, homeContent.company_cards]);
 
   const homeProjects = useMemo(() => {
     return companies

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Eye, EyeOff, Save } from 'lucide-react';
+import { validateWebsiteUrl } from '../../lib/contactUtils';
 import { UnsavedBanner } from './UnsavedBanner';
 
 export function AdminCompaniesTab({ companies, onSaveCompany }) {
@@ -7,6 +8,7 @@ export function AdminCompaniesTab({ companies, onSaveCompany }) {
   const activeCompany = companies.find((c) => c.slug === selectedSlug) || companies[0];
   const [form, setForm] = useState(activeCompany || {});
   const [initialJson, setInitialJson] = useState(JSON.stringify(activeCompany || {}));
+  const [urlError, setUrlError] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -14,6 +16,7 @@ export function AdminCompaniesTab({ companies, onSaveCompany }) {
     if (next) {
       setForm({ ...next });
       setInitialJson(JSON.stringify(next));
+      setUrlError('');
     }
   }, [selectedSlug, companies]);
 
@@ -22,24 +25,38 @@ export function AdminCompaniesTab({ companies, onSaveCompany }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name?.trim()) return;
+
+    const urlCheck = validateWebsiteUrl(form.external_url || '');
+    if (!urlCheck.valid) {
+      setUrlError(urlCheck.error);
+      return;
+    }
+    setUrlError('');
+
+    const payload = {
+      slug: form.slug,
+      name: form.name.trim(),
+      logo_url: form.logo_url?.trim() || '',
+      card_image_url: form.card_image_url?.trim() || '',
+      hero_tagline: form.hero_tagline?.trim() || '',
+      one_line_description: form.one_line_description?.trim() || '',
+      description: form.description?.trim() || '',
+      services_summary: form.services_summary?.trim() || '',
+      contact_email: form.contact_email?.trim() || '',
+      contact_phone: form.contact_phone?.trim() || '',
+      external_url: urlCheck.url,
+      is_published: form.is_published !== false,
+      sort_order: Number(form.sort_order) || 1,
+    };
+
     setSaving(true);
     try {
-      await onSaveCompany({
-        slug: form.slug,
-        name: form.name.trim(),
-        logo_url: form.logo_url?.trim() || '',
-        card_image_url: form.card_image_url?.trim() || '',
-        hero_tagline: form.hero_tagline?.trim() || '',
-        one_line_description: form.one_line_description?.trim() || '',
-        description: form.description?.trim() || '',
-        services_summary: form.services_summary?.trim() || '',
-        contact_email: form.contact_email?.trim() || '',
-        contact_phone: form.contact_phone?.trim() || '',
-        external_url: form.external_url?.trim() || '',
-        is_published: form.is_published !== false,
-        sort_order: Number(form.sort_order) || 1,
-      });
-      setInitialJson(JSON.stringify(form));
+      const saved = await onSaveCompany(payload);
+      if (saved !== false) {
+        const syncedForm = { ...form, ...payload };
+        setForm(syncedForm);
+        setInitialJson(JSON.stringify(syncedForm));
+      }
     } finally {
       setSaving(false);
     }
@@ -85,9 +102,9 @@ export function AdminCompaniesTab({ companies, onSaveCompany }) {
             <p className="text-xs text-ink-secondary">Slug: /{form.slug}</p>
           </div>
           <div className="flex items-center gap-3">
-            {form.external_url && (
+            {validateWebsiteUrl(form.external_url || '').url && (
               <a
-                href={form.external_url}
+                href={validateWebsiteUrl(form.external_url || '').url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-navy-900 hover:border-gold-500"
@@ -215,14 +232,31 @@ export function AdminCompaniesTab({ companies, onSaveCompany }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-navy-900">Official website URL</label>
+            <label htmlFor="admin-company-website-url" className="block text-sm font-semibold text-navy-900">
+              Official website URL
+            </label>
             <input
-              type="url"
-              placeholder="https://..."
+              id="admin-company-website-url"
+              type="text"
+              inputMode="url"
+              placeholder="https://example.com"
               value={form.external_url || ''}
-              onChange={(e) => setForm({ ...form, external_url: e.target.value })}
-              className={inputClass}
+              onChange={(e) => {
+                setForm({ ...form, external_url: e.target.value });
+                if (urlError) setUrlError('');
+              }}
+              aria-invalid={Boolean(urlError)}
+              className={`${inputClass} ${urlError ? 'border-red-400 focus:border-red-500 focus:ring-red-200' : ''}`}
             />
+            {urlError ? (
+              <p className="mt-1 text-xs font-medium text-red-600" role="alert">
+                {urlError}
+              </p>
+            ) : (
+              <p className="mt-1 text-[11px] text-ink-secondary">
+                Leave blank to link to this company&apos;s internal services page.
+              </p>
+            )}
           </div>
         </div>
 

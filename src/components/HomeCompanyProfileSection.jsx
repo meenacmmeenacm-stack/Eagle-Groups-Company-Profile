@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -17,10 +17,14 @@ import {
 import { useSiteData } from '../context/SiteDataContext';
 import { siteContent } from '../data/siteContent';
 import { supabase } from '../lib/supabase';
-import { pdfjsLib } from '../lib/pdfThumbnail';
 import { gsap } from '../lib/gsap';
 import { formatDisplayDate, formatFileSize } from '../lib/uploadLimits';
-import { CompanyProfileViewerModal } from './CompanyProfileViewerModal';
+
+const CompanyProfileViewerModal = lazy(() =>
+  import('./CompanyProfileViewerModal').then((m) => ({
+    default: m.CompanyProfileViewerModal,
+  }))
+);
 
 function makeReadableFilename(doc) {
   const base = (doc?.title || 'Eagle-Groups-Company-Profile')
@@ -69,16 +73,19 @@ function PdfCoverMedia({ coverUrl, pdfUrl, title, className = '', onPageCount })
     if (coverUrl || !visible || !pdfUrl) return undefined;
     let cancelled = false;
     let loaded = null;
+    let task = null;
     setState('loading');
 
-    const task = pdfjsLib.getDocument({
-      url: pdfUrl,
-      withCredentials: false,
-      disableAutoFetch: true,
-      disableStream: false,
-    });
-    task.promise
-      .then(async (pdf) => {
+    import('../lib/pdfThumbnail')
+      .then(async ({ pdfjsLib }) => {
+        if (cancelled) return;
+        task = pdfjsLib.getDocument({
+          url: pdfUrl,
+          withCredentials: false,
+          disableAutoFetch: true,
+          disableStream: false,
+        });
+        const pdf = await task.promise;
         if (cancelled) {
           if (typeof pdf?.cleanup === 'function') {
             Promise.resolve(pdf.cleanup()).catch(() => {});
@@ -113,7 +120,7 @@ function PdfCoverMedia({ coverUrl, pdfUrl, title, className = '', onPageCount })
       if (loaded && typeof loaded.cleanup === 'function') {
         Promise.resolve(loaded.cleanup()).catch(() => {});
       }
-      if (typeof task.destroy === 'function') {
+      if (task && typeof task.destroy === 'function') {
         Promise.resolve(task.destroy()).catch(() => {});
       }
     };
@@ -845,12 +852,16 @@ export function HomeCompanyProfileSection() {
         )}
       </div>
 
-      <CompanyProfileViewerModal
-        documentItem={viewerDoc}
-        onClose={() => setViewerDoc(null)}
-        onDownload={handleDownload}
-        returnFocusRef={triggerRef}
-      />
+      {viewerDoc && (
+        <Suspense fallback={null}>
+          <CompanyProfileViewerModal
+            documentItem={viewerDoc}
+            onClose={() => setViewerDoc(null)}
+            onDownload={handleDownload}
+            returnFocusRef={triggerRef}
+          />
+        </Suspense>
+      )}
 
       {/* Animated bottom gold rule */}
       <div

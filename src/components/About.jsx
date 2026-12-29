@@ -301,21 +301,21 @@ export function About() {
               {overviewParagraph}
             </p>
 
-            {/* Quick verified profile line */}
-            <div className="mt-7 grid grid-cols-1 gap-3 border-y border-slate-200 py-5 sm:grid-cols-2">
-              <div>
-                <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-gold-700">
+            {/* Quick verified profile line — aligned, padded, balanced two-column panel */}
+            <div className="mt-7 grid grid-cols-1 overflow-hidden rounded-xl border border-slate-200/90 bg-[#FAF9F5] sm:grid-cols-[0.82fr_1.18fr] sm:divide-x sm:divide-slate-200/90">
+              <div className="flex flex-col justify-center px-5 py-4">
+                <p className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-gold-700">
                   Headquarters
                 </p>
-                <p className="mt-1 text-sm font-semibold text-navy-900">
+                <p className="mt-1.5 text-sm font-semibold leading-snug text-navy-900">
                   Wilson Garden, Bengaluru
                 </p>
               </div>
-              <div>
-                <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-gold-700">
+              <div className="flex flex-col justify-center border-t border-slate-200/90 px-5 py-4 sm:border-t-0">
+                <p className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-gold-700">
                   Operating Focus
                 </p>
-                <p className="mt-1 text-sm font-semibold text-navy-900">
+                <p className="mt-1.5 text-sm font-semibold leading-snug text-navy-900">
                   Supplies · Facility Solutions · Technology
                 </p>
               </div>

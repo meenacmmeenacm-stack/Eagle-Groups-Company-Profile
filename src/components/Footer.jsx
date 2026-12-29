@@ -29,6 +29,7 @@ export function Footer() {
     { label: 'Visiting Cards', to: '/visiting-cards' },
     { label: 'Why Choose Us', to: '/#why-choose-us' },
     { label: 'Escalation Matrix', to: '/escalation-matrix' },
+    { label: 'Feedback', to: '/feedback' },
     { label: 'Contact', to: '/#contact' },
   ];
 

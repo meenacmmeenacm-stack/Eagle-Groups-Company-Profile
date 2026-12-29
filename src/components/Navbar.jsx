@@ -3,15 +3,19 @@ import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown, LayoutDashboard, Menu, X } from 'lucide-react';
 import { siteContent } from '../data/siteContent';
+import { useSiteData } from '../context/SiteDataContext';
 import { gsap, ScrollTrigger } from '../lib/gsap';
 import { EagleLogo } from './EagleLogo';
 
 export function Navbar() {
   const { pathname, hash } = useLocation();
+  const { companies } = useSiteData();
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState('home');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [aboutMenuOpen, setAboutMenuOpen] = useState(false);
   const [companiesMenuOpen, setCompaniesMenuOpen] = useState(false);
+  const aboutDropdownRef = useRef(null);
   const dropdownRef = useRef(null);
   const progressBarRef = useRef(null);
   const shouldReduceMotion = useReducedMotion();
@@ -77,11 +81,15 @@ export function Navbar() {
 
   useEffect(() => {
     setMobileOpen(false);
+    setAboutMenuOpen(false);
     setCompaniesMenuOpen(false);
   }, [pathname, hash]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
+      if (aboutDropdownRef.current && !aboutDropdownRef.current.contains(event.target)) {
+        setAboutMenuOpen(false);
+      }
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setCompaniesMenuOpen(false);
       }
@@ -89,6 +97,7 @@ export function Navbar() {
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         setMobileOpen(false);
+        setAboutMenuOpen(false);
         setCompaniesMenuOpen(false);
       }
     };
@@ -145,10 +154,62 @@ export function Navbar() {
                 Home
               </Link>
             </li>
-            <li>
-              <Link to="/about" className={navLinkClass(pathname === '/about' || (isHome && activeSection === 'about'))}>
-                About Us
+            {/* About Us Dropdown + Page Link (matches Our Companies dropdown design) */}
+            <li
+              ref={aboutDropdownRef}
+              className="relative"
+              onMouseEnter={() => setAboutMenuOpen(true)}
+              onMouseLeave={() => setAboutMenuOpen(false)}
+            >
+              <Link
+                to="/about"
+                onClick={() => setAboutMenuOpen(false)}
+                aria-haspopup="menu"
+                aria-expanded={aboutMenuOpen}
+                className={`${navLinkClass(
+                  pathname === '/about' ||
+                    pathname.startsWith('/about/') ||
+                    (isHome && activeSection === 'about')
+                )} inline-flex items-center gap-1`}
+              >
+                <span>About Us</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${aboutMenuOpen ? 'rotate-180 text-gold-400' : ''
+                    }`}
+                  aria-hidden="true"
+                />
               </Link>
+
+              <AnimatePresence>
+                {aboutMenuOpen && (
+                  <motion.div
+                    role="menu"
+                    initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                    transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
+                    className="absolute left-0 top-full w-80 pt-3"
+                  >
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-navy-900/10">
+                      <Link
+                        to="/about/industries-we-serve"
+                        role="menuitem"
+                        onClick={() => setAboutMenuOpen(false)}
+                        className={`block rounded-lg px-4 py-3 transition-colors hover:bg-slate-50 hover:text-gold-700 ${
+                          pathname === '/about/industries-we-serve'
+                            ? 'bg-slate-50 text-gold-700'
+                            : 'text-navy-900'
+                        }`}
+                      >
+                        <p className="font-display text-sm font-semibold">Industries We Serve</p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          Explore the industries and business sectors served by Eagle Groups.
+                        </p>
+                      </Link>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </li>
 
             {/* Our Companies Dropdown + Anchor */}
@@ -182,7 +243,7 @@ export function Navbar() {
                     className="absolute left-0 top-full w-80 pt-3"
                   >
                     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-navy-900/10">
-                      {siteContent.companies.map((company) => {
+                      {companies.map((company) => {
                         const cls =
                           'block rounded-lg px-4 py-3 text-navy-900 transition-colors hover:bg-slate-50 hover:text-gold-700';
                         const body = (
@@ -252,6 +313,11 @@ export function Navbar() {
               </Link>
             </li>
             <li>
+              <Link to="/feedback" className={navLinkClass(pathname === '/feedback')}>
+                Feedback
+              </Link>
+            </li>
+            <li>
               <Link to="/#contact" className={navLinkClass(isHome && activeSection === 'contact')}>
                 Contact
               </Link>
@@ -296,7 +362,27 @@ export function Navbar() {
             <div className="mx-auto w-full max-w-[1480px] px-4 pb-8 pt-4 sm:px-5 xl:px-5 2xl:px-10">
               <div className="flex flex-col divide-y divide-slate-200">
                 <Link to="/" className="py-3.5 text-base font-medium text-navy-900">Home</Link>
-                <Link to="/about" className="py-3.5 text-base font-medium text-navy-900">About Us</Link>
+                <div className="flex flex-col py-1">
+                  <Link
+                    to="/about"
+                    className={`py-2.5 text-base font-medium ${pathname === '/about' ? 'text-gold-700' : 'text-navy-900'}`}
+                  >
+                    About Us
+                  </Link>
+                  <Link
+                    to="/about/industries-we-serve"
+                    className={`border-l-2 border-gold-500/40 py-2 pl-4 text-sm ${
+                      pathname === '/about/industries-we-serve'
+                        ? 'font-semibold text-gold-700'
+                        : 'text-slate-600 hover:text-gold-700'
+                    }`}
+                  >
+                    <span className="block font-medium">Industries We Serve</span>
+                    <span className="mt-0.5 block text-xs text-slate-500">
+                      Explore the industries and business sectors served by Eagle Groups.
+                    </span>
+                  </Link>
+                </div>
                 <Link to="/#companies" className="py-3.5 text-base font-medium text-navy-900">Our Companies</Link>
                 <Link
                   to="/company-profile-download"
@@ -316,6 +402,12 @@ export function Navbar() {
                   className={`py-3.5 text-base font-medium ${pathname === '/escalation-matrix' ? 'text-gold-700' : 'text-navy-900'}`}
                 >
                   Escalation Matrix
+                </Link>
+                <Link
+                  to="/feedback"
+                  className={`py-3.5 text-base font-medium ${pathname === '/feedback' ? 'text-gold-700' : 'text-navy-900'}`}
+                >
+                  Feedback
                 </Link>
                 <Link to="/#contact" className="py-3.5 text-base font-medium text-navy-900">Contact</Link>
               </div>

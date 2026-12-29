@@ -20,7 +20,6 @@ import { useSiteData } from '../context/SiteDataContext';
 import { supabase } from '../lib/supabase';
 import { gsap } from '../lib/gsap';
 import { VisitingCardFace, VisitingCardPair } from './VisitingCard3D';
-import { downloadVisitingCardSheet, downloadVisitingCardSide } from '../lib/visitingCardDownload';
 
 function downloadHref(url, filename) {
   if (!url) return '#';
@@ -247,6 +246,7 @@ function PreviewModal({ card, companyName, onClose }) {
                 onClick={async () => {
                   setDownloading(true);
                   try {
+                    const { downloadVisitingCardSide } = await import('../lib/visitingCardDownload');
                     await downloadVisitingCardSide(card, companyName, 'front');
                   } finally {
                     setDownloading(false);
@@ -262,6 +262,7 @@ function PreviewModal({ card, companyName, onClose }) {
                 onClick={async () => {
                   setDownloading(true);
                   try {
+                    const { downloadVisitingCardSide } = await import('../lib/visitingCardDownload');
                     await downloadVisitingCardSide(card, companyName, 'back');
                   } finally {
                     setDownloading(false);
@@ -277,6 +278,7 @@ function PreviewModal({ card, companyName, onClose }) {
                 onClick={async () => {
                   setDownloading(true);
                   try {
+                    const { downloadVisitingCardSheet } = await import('../lib/visitingCardDownload');
                     await downloadVisitingCardSheet(card, companyName);
                   } finally {
                     setDownloading(false);
@@ -557,6 +559,7 @@ export function VisitingCardsGallery({
         link.remove();
         setShareStatus(`Downloading “${filename}”`);
       } else {
+        const { downloadVisitingCardSheet } = await import('../lib/visitingCardDownload');
         await downloadVisitingCardSheet(activeCard, activeCompanyName);
         setShareStatus('Downloaded high-resolution Front & Back PNG sheet.');
       }

@@ -28,6 +28,49 @@ export function buildGoogleMapsDirectionsUrl(address = '') {
 }
 
 /**
+ * Normalizes and validates an external website URL.
+ * - Blank input returns { valid: true, url: '' } (links to internal company route).
+ * - Bare domain names (e.g. "eagle-fms.com") normalize with "https://".
+ * - Allows only http: and https: protocols.
+ */
+export function validateWebsiteUrl(raw = '') {
+  const trimmed = raw == null ? '' : String(raw).trim();
+  if (!trimmed) {
+    return { valid: true, url: '', error: '' };
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:/i.test(trimmed)) {
+    return {
+      valid: false,
+      url: '',
+      error: 'Please enter a valid http:// or https:// website URL.',
+    };
+  }
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname.includes('.')) {
+      return {
+        valid: false,
+        url: '',
+        error: 'Please enter a valid website URL (for example, https://example.com).',
+      };
+    }
+    return { valid: true, url: parsed.toString(), error: '' };
+  } catch {
+    return {
+      valid: false,
+      url: '',
+      error: 'Please enter a valid website URL (for example, https://example.com).',
+    };
+  }
+}
+
+export function normalizeWebsiteUrl(raw = '') {
+  const res = validateWebsiteUrl(raw);
+  return res.valid ? res.url : '';
+}
+
+/**
  * Escapes CSV cells and neutralizes spreadsheet formula injection (CWE-1236).
  */
 function sanitizeCsvCell(value) {

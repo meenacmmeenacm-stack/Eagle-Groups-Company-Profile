@@ -12,6 +12,11 @@ import { HomePage } from './pages/HomePage';
 const AboutPage = lazy(() =>
   import('./pages/AboutPage').then((m) => ({ default: m.AboutPage }))
 );
+const IndustriesWeServePage = lazy(() =>
+  import('./pages/IndustriesWeServePage').then((m) => ({
+    default: m.IndustriesWeServePage,
+  }))
+);
 const LegalPage = lazy(() =>
   import('./pages/LegalPage').then((m) => ({ default: m.LegalPage }))
 );
@@ -41,6 +46,11 @@ const CompanyProfile3DPage = lazy(() =>
 const VisitingCardsPage = lazy(() =>
   import('./pages/VisitingCardsPage').then((m) => ({
     default: m.VisitingCardsPage,
+  }))
+);
+const FeedbackPage = lazy(() =>
+  import('./pages/FeedbackPage').then((m) => ({
+    default: m.FeedbackPage,
   }))
 );
 const AdminPage = lazy(() =>
@@ -83,12 +93,14 @@ function AppRoutes() {
             <Routes location={location} key={location.pathname}>
               <Route path="/" element={<HomePage />} />
               <Route path="/about" element={<AboutPage />} />
+              <Route path="/about/industries-we-serve" element={<IndustriesWeServePage />} />
               <Route path="/company-profile-download" element={<CompanyProfileDownloadPage />} />
               <Route path="/brochures" element={<CompanyProfileDownloadPage />} />
               <Route path="/company-presentations" element={<CompanyPresentationsPage />} />
               <Route path="/escalation-matrix" element={<EscalationMatrixPage />} />
               <Route path="/3d-company-profile" element={<CompanyProfile3DPage />} />
               <Route path="/visiting-cards" element={<VisitingCardsPage />} />
+              <Route path="/feedback" element={<FeedbackPage />} />
               <Route path="/privacy-policy" element={<LegalPage type="privacy" />} />
               <Route path="/terms-and-conditions" element={<LegalPage type="terms" />} />
               {siteContent.companies.map((company) => (

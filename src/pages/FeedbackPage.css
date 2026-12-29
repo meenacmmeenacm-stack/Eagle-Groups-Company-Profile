@@ -1,0 +1,451 @@
+/* Scoped styles & lightweight animations exclusively for FeedbackPage
+   Matched to Eagle Groups corporate branding: Navy #101e35, Gold #d0ac51, Ivory #FAF9F5 */
+
+.fb-page {
+  --fb-navy-950: #0a1424;
+  --fb-navy-900: #101e35;
+  --fb-navy-800: #162946;
+  --fb-gold-300: #e7ce88;
+  --fb-gold-400: #dec06f;
+  --fb-gold-500: #d0ac51;
+  --fb-gold-700: #7f601d;
+  --fb-ivory: #faf9f5;
+}
+
+/* Hero banner matched to About Us slate-navy skyscraper background */
+.fb-hero {
+  position: relative;
+  overflow: hidden;
+  background-color: #10223d;
+  min-height: 360px;
+  --fb-mx: 0px;
+  --fb-my: 0px;
+}
+
+@media (min-width: 640px) {
+  .fb-hero {
+    min-height: 410px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .fb-hero {
+    min-height: 455px;
+  }
+}
+
+.fb-hero-bg {
+  position: absolute;
+  inset: -2%;
+  width: 104%;
+  max-width: none;
+  height: 104%;
+  max-height: none;
+  object-fit: cover;
+  object-position: 88% 82%;
+  opacity: 0.72;
+  mix-blend-mode: screen;
+  filter: contrast(1.14) brightness(0.95);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 32%, #000 60%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, transparent 32%, #000 60%, #000 100%);
+  pointer-events: none;
+  user-select: none;
+  transform-origin: 78% 50%;
+  translate: var(--fb-mx) var(--fb-my);
+  transition: translate 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: fb-bg-drift 16s ease-in-out infinite alternate;
+  will-change: transform, translate;
+}
+
+@media (min-width: 768px) {
+  .fb-hero-bg {
+    object-position: right center;
+    opacity: 0.94;
+  }
+}
+
+@keyframes fb-bg-drift {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.04) translate3d(-0.8%, 0.5%, 0);
+  }
+}
+
+/* Very subtle soft light pulse behind right speech bubbles */
+.fb-hero-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    36% 56% at 81% 46%,
+    rgba(56, 189, 248, 0.16) 0%,
+    rgba(208, 172, 81, 0.08) 42%,
+    transparent 74%
+  );
+  translate: calc(var(--fb-mx) * -0.7) calc(var(--fb-my) * -0.7);
+  transition: translate 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: fb-ambient-glow 5.2s ease-in-out infinite;
+}
+
+@keyframes fb-ambient-glow {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.05);
+  }
+}
+
+/* Slow cinematic diagonal light sweep across the hero */
+.fb-hero-sheen {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(231, 206, 136, 0.055) 45%,
+    rgba(56, 189, 248, 0.075) 55%,
+    transparent 100%
+  );
+  animation: fb-hero-sheen-move 9.5s ease-in-out 1s infinite;
+}
+
+@keyframes fb-hero-sheen-move {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateX(420%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+/* Delicate expanding pulse ring gently framing the speech bubble wave region */
+.fb-wave-ring {
+  position: absolute;
+  right: 11%;
+  top: 50%;
+  width: 240px;
+  height: 240px;
+  border-radius: 9999px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.14);
+  transform: translate(0, -50%) scale(0.75);
+  pointer-events: none;
+  opacity: 0;
+  animation: fb-wave-pulse 5.6s ease-out infinite;
+}
+
+.fb-wave-ring--delay {
+  border-color: rgba(208, 172, 81, 0.24);
+  box-shadow: 0 0 20px rgba(208, 172, 81, 0.1);
+  animation-delay: 2.8s;
+}
+
+@keyframes fb-wave-pulse {
+  0% {
+    transform: translate(0, -50%) scale(0.7);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(0, -50%) scale(1.65);
+    opacity: 0;
+  }
+}
+
+/* Rising micro sparks around the right wave area */
+.fb-hero-spark {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0;
+  animation: fb-spark-float var(--sp-dur, 6s) ease-in-out var(--sp-delay, 0s) infinite;
+}
+
+@keyframes fb-spark-float {
+  0% {
+    transform: translate3d(0, 14px, 0) scale(0.6);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  75% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(-12px, -54px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+/* Subtle left readability fade keeping the skyscraper tone consistent with About Us */
+.fb-hero-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(13, 29, 53, 0.56) 0%,
+    rgba(13, 29, 53, 0.28) 54%,
+    transparent 100%
+  );
+}
+
+@media (min-width: 1024px) {
+  .fb-hero-scrim {
+    background: linear-gradient(
+      90deg,
+      rgba(13, 29, 53, 0.18) 0%,
+      rgba(13, 29, 53, 0.05) 42%,
+      transparent 64%
+    );
+  }
+}
+
+/* Hero entrance choreography */
+@keyframes fb-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fb-rule-draw {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes fb-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.fb-hero-rule {
+  transform-origin: left center;
+  animation: fb-rule-draw 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+}
+
+.fb-hero-eyebrow {
+  animation: fb-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+.fb-hero-heading {
+  animation: fb-fade-up 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.fb-hero-heading-gold {
+  display: inline-block;
+  animation: fb-fade-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+}
+
+.fb-hero-subtitle {
+  animation: fb-fade-up 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.44s both;
+}
+
+.fb-hero-btn {
+  position: relative;
+  overflow: hidden;
+  animation: fb-scale-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.56s both;
+  box-shadow: 0 12px 30px -10px rgba(208, 172, 81, 0.52);
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s ease,
+    background-color 0.25s ease;
+}
+
+.fb-hero-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 36%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.52), transparent);
+  transform: translateX(-160%) skewX(-22deg);
+  pointer-events: none;
+  animation: fb-btn-shine 5.5s ease-in-out 1.8s infinite;
+}
+
+@keyframes fb-btn-shine {
+  0%,
+  55% {
+    transform: translateX(-160%) skewX(-22deg);
+  }
+  85%,
+  100% {
+    transform: translateX(360%) skewX(-22deg);
+  }
+}
+
+.fb-hero-btn:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 16px 36px -8px rgba(208, 172, 81, 0.7),
+    0 0 24px rgba(231, 206, 136, 0.48);
+}
+
+.fb-hero-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.fb-hero-arrow {
+  animation: fb-arrow-nudge 2.4s ease-in-out 1.2s infinite;
+}
+
+@keyframes fb-arrow-nudge {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+/* Bottom hero hairline shimmer */
+.fb-hero-hairline {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+
+.fb-hero-hairline::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 24%;
+  background: linear-gradient(90deg, transparent, #fff3c4, transparent);
+  animation: fb-line-shimmer 4.8s ease-in-out infinite;
+}
+
+@keyframes fb-line-shimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(520%);
+  }
+}
+
+/* Scroll-triggered reveal animations via IntersectionObserver */
+.fb-reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.68s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--fb-delay, 0ms);
+}
+
+.fb-reveal.fb-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Smooth star appearance */
+@keyframes fb-star-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-12deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.fb-star-pop {
+  display: inline-flex;
+  animation: fb-star-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) var(--star-delay, 0ms) both;
+}
+
+/* Submit button navy-to-gold hover transition + press feedback */
+.fb-submit-btn {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.26s ease,
+    background-color 0.22s ease,
+    color 0.22s ease;
+}
+
+.fb-submit-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 14px 30px -10px rgba(208, 172, 81, 0.55),
+    0 0 18px rgba(231, 206, 136, 0.3);
+}
+
+.fb-submit-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+/* Respect reduced motion accessibility preferences */
+@media (prefers-reduced-motion: reduce) {
+  .fb-hero-bg,
+  .fb-hero-glow,
+  .fb-hero-sheen,
+  .fb-wave-ring,
+  .fb-hero-spark,
+  .fb-hero-rule,
+  .fb-hero-eyebrow,
+  .fb-hero-heading,
+  .fb-hero-heading-gold,
+  .fb-hero-subtitle,
+  .fb-hero-btn,
+  .fb-hero-btn::after,
+  .fb-hero-arrow,
+  .fb-hero-hairline::after,
+  .fb-star-pop {
+    animation: none !important;
+  }
+
+  .fb-wave-ring,
+  .fb-hero-spark,
+  .fb-hero-sheen {
+    display: none !important;
+  }
+
+  .fb-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .fb-hero-btn,
+  .fb-submit-btn {
+    transition: none !important;
+  }
+}
