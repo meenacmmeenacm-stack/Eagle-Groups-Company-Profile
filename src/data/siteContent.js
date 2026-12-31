@@ -307,13 +307,13 @@ export const siteContent = {
       name: 'Eagle Vision Tech',
       shortName: 'Eagle Vision Tech',
       oneLineDescription:
-        'CCTV surveillance, networking, IT support, software, and modern websites.',
+        'Custom software, business websites, cloud solutions, and responsive IT support.',
       pageTitle: 'Eagle Vision Tech — Eagle Groups',
       metaDescription:
-        'Eagle Vision Tech delivers CCTV and surveillance, networking, IT support, custom software, and responsive business websites.',
-      heroTagline: 'Security Systems, Networking & Digital Tech',
+        'Eagle Vision Tech delivers digital transformation, custom business applications, cloud solutions, modern websites, and responsive IT support.',
+      heroTagline: 'Digital Solutions, Software & IT Support',
       heroDescription:
-        'Practical technology services covering CCTV surveillance, dependable office networking, responsive IT support, and custom software and websites built for everyday business needs.',
+        'Practical digital technology services covering custom business applications, modern websites, cloud solutions, and responsive IT support built for everyday business needs.',
       visualType: 'visiontech',
       icon: 'cpu',
       cardImage: '/images/company-vision-tech-digital.jpg',
@@ -323,18 +323,18 @@ export const siteContent = {
       services: [
         {
           id: 'evt-default-1',
-          icon: 'video',
-          title: 'CCTV and surveillance',
+          icon: 'code',
+          title: 'Software development',
           description:
-            'Site planning, camera installation, recording setup, and remote viewing configuration for clear visibility and peace of mind.',
+            'Custom business applications, workflow automation, and tailored digital tools built to simplify everyday operations.',
           sort_order: 1,
         },
         {
           id: 'evt-default-2',
-          icon: 'network',
-          title: 'Networking',
+          icon: 'layers',
+          title: 'Cloud & digital solutions',
           description:
-            'Structured cabling, Wi-Fi coverage, router and switch setup, and tidy network racks built for steady daily uptime.',
+            'Scalable cloud tools, digital workspace setup, and analytics dashboards designed for dependable team collaboration.',
           sort_order: 2,
         },
         {
@@ -347,10 +347,10 @@ export const siteContent = {
         },
         {
           id: 'evt-default-4',
-          icon: 'code',
-          title: 'Software and websites',
+          icon: 'globe',
+          title: 'Web design & development',
           description:
-            'Clean, mobile-friendly business websites and tailored software tools designed to simplify workflows and present your brand clearly.',
+            'Clean, mobile-friendly business websites and responsive web platforms designed to present your brand clearly.',
           sort_order: 4,
         },
       ],
@@ -358,12 +358,12 @@ export const siteContent = {
         {
           id: 'evt-sample-1',
           company_slug: 'eagle-vision-tech',
-          category: 'CCTV & Networking',
-          title: '[Sample Multi-Zone Camera & LAN Setup]',
+          category: 'Digital & Cloud Solutions',
+          title: '[Sample Business Dashboard & Workspace Setup]',
           location: '[Bengaluru, Karnataka]',
           year: '[Year]',
           scope:
-            'Entry, perimeter, and indoor camera deployment paired with structured office cabling and configured wireless access points.',
+            'Custom analytics dashboard, cloud workspace onboarding, and digital workflow setup tailored for growing teams.',
           is_sample: true,
           sort_order: 1,
         },

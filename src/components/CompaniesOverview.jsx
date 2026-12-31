@@ -16,6 +16,17 @@ const LEGACY_CARD_IMAGE_OVERRIDES = {
   '/images/company-vision-tech.svg': '/images/company-vision-tech-digital.jpg',
 };
 
+// Automatically upgrade legacy seeded Eagle Vision Tech copy that still mentions CCTV/networking
+// while still respecting any new custom copy saved from the Admin Panel.
+const LEGACY_TAGLINE_OVERRIDES = {
+  'security systems, networking & digital tech': 'Digital Solutions, Software & IT Support',
+};
+
+const LEGACY_DESCRIPTION_OVERRIDES = {
+  'cctv surveillance, networking, it support, software, and modern websites.':
+    'Custom software, business websites, cloud solutions, and responsive IT support.',
+};
+
 /**
  * Premium "Our Group Companies" showcase on the homepage.
  * - Three cards in one row on desktop, two on tablet, stacked on mobile
@@ -137,6 +148,12 @@ export function CompaniesOverview() {
                 ? '40% 35%'
                 : company.cardImagePosition || 'center';
             const cardIndex = String(idx + 1).padStart(2, '0');
+            const normalizedTagline = (company.heroTagline || '').trim().toLowerCase();
+            const normalizedDesc = (company.oneLineDescription || '').trim().toLowerCase();
+            const displayTagline =
+              LEGACY_TAGLINE_OVERRIDES[normalizedTagline] || company.heroTagline;
+            const displayDescription =
+              LEGACY_DESCRIPTION_OVERRIDES[normalizedDesc] || company.oneLineDescription;
 
             const cardClass =
               'group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 ease-out hover:-translate-y-2 hover:border-gold-500 hover:shadow-xl hover:shadow-navy-900/10 focus-visible:-translate-y-2 focus-visible:border-gold-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500';
@@ -191,7 +208,7 @@ export function CompaniesOverview() {
                 {/* Card Body */}
                 <div className="flex flex-1 flex-col p-6 sm:p-7">
                   <p className="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-gold-700">
-                    {company.heroTagline}
+                    {displayTagline}
                   </p>
 
                   <h3 className="mt-2 font-display text-xl font-bold leading-snug tracking-tight text-navy-900 text-balance">
@@ -206,7 +223,7 @@ export function CompaniesOverview() {
                   </h3>
 
                   <p className="mt-3 flex-1 text-sm leading-relaxed text-slate-600">
-                    {company.oneLineDescription}
+                    {displayDescription}
                   </p>
 
                   <div className="mt-6 pt-1">

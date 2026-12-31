@@ -777,8 +777,8 @@ export function HomeCompanyProfileSection() {
                     </h3>
                   </div>
                   <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
-                    Industrial Supplies &amp; Trading · Facility Management &amp; Staffing · CCTV,
-                    Networking &amp; IT
+                    Industrial Supplies &amp; Trading · Facility Management &amp; Staffing · Digital
+                    Solutions, Software &amp; IT
                   </p>
                 </div>
 
