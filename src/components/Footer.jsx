@@ -211,12 +211,12 @@ export function Footer() {
               <li className="flex items-start gap-3">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" aria-hidden="true" />
                 <div>
-                  <span className="leading-relaxed text-slate-200">{settings.address}</span>
+                  <span className="block leading-relaxed text-slate-200">{settings.address}</span>
                   <a
                     href={directionsHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-gold-400 hover:underline"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-gold-400 hover:underline"
                   >
                     Get Directions
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -246,7 +246,12 @@ export function Footer() {
         </div>
 
         <div className="mt-14 flex flex-col gap-4 border-t border-gold-500/15 pt-8 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-          <p>{settings.copyright_text || 'Copyright © 2026 Eagle Group. All Rights Reserved.'}</p>
+          <p>
+            {(settings.copyright_text || `Copyright © ${new Date().getFullYear()} Eagle Group. All Rights Reserved.`).replace(
+              /\[year\]/gi,
+              String(new Date().getFullYear())
+            )}
+          </p>
           <div className="flex flex-wrap items-center gap-5">
             <Link to="/privacy-policy" className="transition-colors hover:text-gold-400">
               Privacy Policy

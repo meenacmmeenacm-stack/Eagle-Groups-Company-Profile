@@ -10,6 +10,12 @@ const DEFAULT_LOGOS = {
   'eagle-vision-tech': '/eagle-crest.png',
 };
 
+const LEGACY_CARD_IMAGE_OVERRIDES = {
+  '/images/company-enterprises.svg': '/images/company-enterprises-clean.jpg',
+  '/images/company-facility.svg': '/images/company-facility-clean.jpg',
+  '/images/company-vision-tech.svg': '/images/company-vision-tech-digital.jpg',
+};
+
 /**
  * Premium "Our Group Companies" showcase on the homepage.
  * - Three cards in one row on desktop, two on tablet, stacked on mobile
@@ -123,6 +129,13 @@ export function CompaniesOverview() {
             const isExternal = Boolean(company.externalUrl);
             const logoSrc =
               company.fullLogoSrc || DEFAULT_LOGOS[company.slug] || '/eagle-crest.png';
+            const cardImageSrc =
+              LEGACY_CARD_IMAGE_OVERRIDES[company.cardImage] || company.cardImage;
+            const cardImagePos =
+              company.slug === 'eagle-vision-tech' &&
+              LEGACY_CARD_IMAGE_OVERRIDES[company.cardImage]
+                ? '40% 35%'
+                : company.cardImagePosition || 'center';
             const cardIndex = String(idx + 1).padStart(2, '0');
 
             const cardClass =
@@ -138,13 +151,13 @@ export function CompaniesOverview() {
 
                 {/* Industry-related visual with hover zoom */}
                 <div className="relative aspect-[421/488] w-full overflow-hidden bg-slate-100">
-                  {company.cardImage && (
+                  {cardImageSrc && (
                     <img
-                      src={company.cardImage}
+                      src={cardImageSrc}
                       alt={company.cardImageAlt || company.name}
                       loading="lazy"
                       decoding="async"
-                      style={{ objectPosition: company.cardImagePosition || 'center' }}
+                      style={{ objectPosition: cardImagePos }}
                       className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105 group-focus-visible:scale-105"
                     />
                   )}

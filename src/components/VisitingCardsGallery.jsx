@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Eye,
   Gem,
@@ -10,6 +13,7 @@ import {
   Minus,
   Plus,
   Printer,
+  RotateCw,
   Share2,
   ShieldCheck,
   Users,
@@ -134,8 +138,10 @@ function PreviewModal({ card, companyName, onClose }) {
 
   useEffect(() => {
     if (!card) return undefined;
-    const previousOverflow = document.body.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     closeRef.current?.focus();
     const onKeyDown = (event) => {
       if (event.key === 'Escape') onClose();
@@ -144,12 +150,13 @@ function PreviewModal({ card, companyName, onClose }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [card, onClose]);
 
-  if (!card) return null;
+  if (!card || typeof document === 'undefined') return null;
 
   const downloadName = safeFilename(card, 'original');
 
@@ -162,10 +169,10 @@ function PreviewModal({ card, companyName, onClose }) {
     }
   };
 
-  return (
+  return createPortal(
     <AnimatePresence>
       <motion.div
-        className="fixed inset-0 z-[90] flex items-center justify-center bg-navy-950/90 p-3 backdrop-blur-sm sm:p-6"
+        className="fixed inset-0 z-[120] flex items-center justify-center bg-navy-950/90 p-3 backdrop-blur-sm sm:p-6"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -310,7 +317,8 @@ function PreviewModal({ card, companyName, onClose }) {
           </div>
         </motion.div>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 
@@ -338,6 +346,9 @@ export function VisitingCardsGallery({
   const { settings } = useSiteData();
   const [loadedCards, setLoadedCards] = useState([]);
   const cards = providedCards ?? loadedCards;
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const [isFlipped, setIsFlipped] = useState(false);
   const [previewCard, setPreviewCard] = useState(null);
   const [shareStatus, setShareStatus] = useState('');
   const [downloading, setDownloading] = useState(false);
@@ -346,12 +357,13 @@ export function VisitingCardsGallery({
   const heroBgRef = useRef(null);
   const heroHeadingRef = useRef(null);
   const stackRef = useRef(null);
-  const backCardRef = useRef(null);
-  const frontCardRef = useRef(null);
   const infoPanelRef = useRef(null);
   const featuresRef = useRef(null);
   const buttonsRef = useRef(null);
   const highlightsRef = useRef(null);
+  const touchStartXRef = useRef(null);
+  const touchStartYRef = useRef(null);
+  const swipedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -373,13 +385,20 @@ export function VisitingCardsGallery({
     };
   }, [companySlug, providedCards]);
 
-  // Active card uses REAL uploaded manager card from Supabase when available;
-  // otherwise builds an honest corporate card from verified Eagle Group settings
-  // (never invents fake person names or fake phone numbers).
+  // Keep active index valid whenever cards change (add/edit/delete from admin)
+  useEffect(() => {
+    if (cards.length === 0) {
+      setActiveIndex(0);
+    } else if (activeIndex >= cards.length) {
+      setActiveIndex(0);
+    }
+  }, [cards.length, activeIndex]);
+
+  // Active card uses REAL uploaded visiting cards from Supabase when available;
+  // otherwise builds a clean corporate card from verified Eagle Group settings.
   const hasRealCards = cards.length > 0;
-  const activeCard = useMemo(() => {
-    if (hasRealCards) return cards[0];
-    return {
+  const fallbackCard = useMemo(
+    () => ({
       id: 'brand-official',
       company_slug: 'eagle-groups',
       display_company_name: 'Eagle Groups',
@@ -400,20 +419,121 @@ export function VisitingCardsGallery({
       gradient_angle: 135,
       show_logo: true,
       show_photo: false,
-    };
-  }, [hasRealCards, cards, settings]);
+    }),
+    [settings]
+  );
 
-  const activeCompanyName =
-    siteContent.companies.find((c) => c.slug === activeCard.company_slug)?.name ||
-    companyName ||
-    'Eagle Groups';
+  const deckCards = hasRealCards ? cards : [fallbackCard];
+  const totalCards = deckCards.length;
+  const safeIndex = Math.min(activeIndex, Math.max(0, totalCards - 1));
+  const activeCard = deckCards[safeIndex];
+  const canNavigate = totalCards > 1;
+
+  const getCompanyNameFor = useCallback(
+    (card) =>
+      siteContent.companies.find((c) => c.slug === card?.company_slug)?.name ||
+      companyName ||
+      'Eagle Groups',
+    [companyName]
+  );
+
+  const activeCompanyName = getCompanyNameFor(activeCard);
+
+  const goToIndex = useCallback(
+    (nextIndex, nextDirection = 1) => {
+      if (totalCards <= 1) return;
+      const wrapped = ((nextIndex % totalCards) + totalCards) % totalCards;
+      setDirection(nextDirection);
+      setActiveIndex(wrapped);
+      setIsFlipped(false);
+    },
+    [totalCards]
+  );
+
+  const handleNextCard = useCallback(() => {
+    if (!canNavigate) return;
+    goToIndex(safeIndex + 1, 1);
+  }, [canNavigate, goToIndex, safeIndex]);
+
+  const handlePrevCard = useCallback(() => {
+    if (!canNavigate) return;
+    goToIndex(safeIndex - 1, -1);
+  }, [canNavigate, goToIndex, safeIndex]);
+
+  const handleToggleFlip = useCallback((event) => {
+    event?.stopPropagation?.();
+    setIsFlipped((prev) => !prev);
+  }, []);
+
+  const handleDeckTouchStart = useCallback(
+    (event) => {
+      if (!canNavigate) return;
+      const touch = event.touches?.[0];
+      if (!touch) return;
+      touchStartXRef.current = touch.clientX;
+      touchStartYRef.current = touch.clientY;
+      swipedRef.current = false;
+    },
+    [canNavigate]
+  );
+
+  const handleDeckTouchEnd = useCallback(
+    (event) => {
+      if (!canNavigate || touchStartXRef.current === null || touchStartYRef.current === null) {
+        return;
+      }
+      const touch = event.changedTouches?.[0];
+      const dx = (touch?.clientX ?? touchStartXRef.current) - touchStartXRef.current;
+      const dy = (touch?.clientY ?? touchStartYRef.current) - touchStartYRef.current;
+      touchStartXRef.current = null;
+      touchStartYRef.current = null;
+
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        swipedRef.current = true;
+        if (dx < 0) handleNextCard();
+        else handlePrevCard();
+      }
+    },
+    [canNavigate, handleNextCard, handlePrevCard]
+  );
+
+  const handleDeckClick = useCallback(() => {
+    if (swipedRef.current) {
+      swipedRef.current = false;
+      return;
+    }
+    if (canNavigate) {
+      handleNextCard();
+    } else if (hasRealCards) {
+      setPreviewCard(activeCard);
+    }
+  }, [canNavigate, handleNextCard, hasRealCards, activeCard]);
+
+  const handleDeckKeyDown = useCallback(
+    (event) => {
+      if (event.target !== event.currentTarget) return;
+      if (event.key === 'ArrowRight' && canNavigate) {
+        event.preventDefault();
+        handleNextCard();
+      } else if (event.key === 'ArrowLeft' && canNavigate) {
+        event.preventDefault();
+        handlePrevCard();
+      } else if ((event.key === 'Enter' || event.key === ' ') && canNavigate) {
+        event.preventDefault();
+        handleNextCard();
+      } else if (event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        setIsFlipped((prev) => !prev);
+      }
+    },
+    [canNavigate, handleNextCard, handlePrevCard]
+  );
 
   const previewCompanyName =
     siteContent.companies.find((company) => company.slug === previewCard?.company_slug)?.name ||
     companyName;
 
-  // GSAP ScrollTrigger choreography (scrubbed bg zoom + 3D card stack parallax,
-  // zero opacity:0 traps so everything stays 100% visible on every viewport)
+  // GSAP ScrollTrigger choreography (scrubbed bg zoom + safe entrance animations)
   const isCompactMode = !showcase || providedCards !== null;
 
   useEffect(() => {
@@ -436,41 +556,6 @@ export function VisitingCardsGallery({
               start: 'top bottom',
               end: 'bottom top',
               scrub: 0.75,
-            },
-          }
-        );
-      }
-
-      // Front & Back card subtle 3D scroll depth
-      if (backCardRef.current && frontCardRef.current) {
-        gsap.fromTo(
-          backCardRef.current,
-          { rotate: -10, y: 12 },
-          {
-            rotate: -4,
-            y: -10,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: stackRef.current,
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: 0.8,
-            },
-          }
-        );
-
-        gsap.fromTo(
-          frontCardRef.current,
-          { y: 18, scale: 0.98 },
-          {
-            y: -14,
-            scale: 1.02,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: stackRef.current,
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: 0.8,
             },
           }
         );
@@ -731,60 +816,224 @@ export function VisitingCardsGallery({
       <div className="relative bg-white py-14 sm:py-20">
         <div className="relative z-10 mx-auto max-w-7xl px-6 lg:px-10">
           <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
-            {/* LEFT SIDE: Realistic 3D Stacked Visiting Cards */}
-            <div ref={stackRef} className="relative mx-auto w-full max-w-xl py-8 lg:col-span-6 lg:py-12">
-              <div className="relative mx-auto aspect-[1.42/1] w-full" style={{ perspective: '1400px' }}>
-                {/* Back Card (Top-Left, stacked paper edges) */}
+            {/* LEFT SIDE: Interactive Stacked Visiting Cards Deck (click/swipe/arrows/flip) */}
+            <div ref={stackRef} className="relative mx-auto w-full max-w-xl py-4 lg:col-span-6 lg:py-8">
+              <div
+                role="region"
+                aria-roledescription="carousel"
+                aria-label="Visiting cards"
+                tabIndex={0}
+                onKeyDown={handleDeckKeyDown}
+                onTouchStart={handleDeckTouchStart}
+                onTouchEnd={handleDeckTouchEnd}
+                className="relative mx-auto w-full rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-4"
+              >
+                {/* Stacked Deck Area */}
                 <div
-                  ref={backCardRef}
-                  onClick={() => hasRealCards && setPreviewCard(activeCard)}
-                  className={`absolute left-0 top-0 w-[76%] transition-transform duration-500 will-change-transform ${
-                    hasRealCards ? 'cursor-pointer' : ''
+                  onClick={handleDeckClick}
+                  title={
+                    canNavigate
+                      ? 'Click card to view the next visiting card'
+                      : hasRealCards
+                        ? 'Click to preview visiting card'
+                        : undefined
+                  }
+                  className={`relative mx-auto aspect-[1.75/1] w-[92%] select-none sm:w-[90%] ${
+                    canNavigate || hasRealCards ? 'cursor-pointer' : ''
                   }`}
-                  style={{ transform: 'rotate(-7deg)', transformStyle: 'preserve-3d' }}
+                  style={{ perspective: '1600px' }}
                 >
-                  {/* Simulated thick card deck stack layers */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -bottom-3 -left-2 right-2 top-3 rounded-[1.35rem] border border-slate-300 bg-slate-200/90 shadow-lg"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -bottom-1.5 -left-1 right-1 top-1.5 rounded-[1.35rem] border border-slate-200 bg-slate-100"
-                  />
-                  <VisitingCardFace
-                    card={activeCard}
-                    companyName={activeCompanyName}
-                    side="front"
-                    className="relative shadow-[0_24px_50px_-18px_rgba(16,30,53,0.4)] ring-1 ring-gold-500/45"
-                  />
+                  {/* Peeking next cards behind the active front card */}
+                  {canNavigate &&
+                    [2, 1].map((offset) => {
+                      if (offset >= totalCards) return null;
+                      const behindCard = deckCards[(safeIndex + offset) % totalCards];
+                      const behindCompany = getCompanyNameFor(behindCard);
+                      const translateX = offset === 1 ? '4.5%' : '8.5%';
+                      const translateY = offset === 1 ? '-4.5%' : '-8.5%';
+                      const rotateDeg = offset === 1 ? 3 : 6;
+                      const scaleVal = offset === 1 ? 0.96 : 0.92;
+                      return (
+                        <div
+                          key={`${behindCard.id}-behind-${offset}`}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 transition-all duration-400 ease-out"
+                          style={{
+                            transform: `translate3d(${translateX}, ${translateY}, 0) rotate(${rotateDeg}deg) scale(${scaleVal})`,
+                            opacity: offset === 1 ? 0.85 : 0.55,
+                            zIndex: 10 - offset * 2,
+                          }}
+                        >
+                          <VisitingCardFace
+                            card={behindCard}
+                            companyName={behindCompany}
+                            side="front"
+                            className="h-full w-full shadow-xl ring-1 ring-gold-500/35"
+                          />
+                        </div>
+                      );
+                    })}
+
+                  {/* Active front card with smooth 0.4s slide transition & independent 3D flip */}
+                  <AnimatePresence initial={false} mode="wait" custom={direction}>
+                    <motion.div
+                      key={activeCard.id}
+                      custom={direction}
+                      initial={{
+                        opacity: 0,
+                        x: direction >= 0 ? 48 : -48,
+                        rotate: direction >= 0 ? 2 : -2,
+                        scale: 0.97,
+                      }}
+                      animate={{ opacity: 1, x: 0, rotate: 0, scale: 1 }}
+                      exit={{
+                        opacity: 0,
+                        x: direction >= 0 ? -56 : 56,
+                        rotate: direction >= 0 ? -3 : 3,
+                        scale: 0.95,
+                      }}
+                      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                      className="relative z-20 h-full w-full"
+                      style={{ transformStyle: 'preserve-3d' }}
+                    >
+                      <div
+                        className="relative h-full w-full transition-transform duration-500 ease-out"
+                        style={{
+                          transformStyle: 'preserve-3d',
+                          transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                        }}
+                      >
+                        {/* Front Face */}
+                        <div
+                          className="h-full w-full"
+                          style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
+                        >
+                          <VisitingCardFace
+                            card={activeCard}
+                            companyName={activeCompanyName}
+                            side="front"
+                            className="h-full w-full shadow-[0_30px_60px_-18px_rgba(16,30,53,0.45)] ring-1 ring-gold-400/60"
+                          />
+                        </div>
+
+                        {/* Back Face */}
+                        <div
+                          className="absolute inset-0 h-full w-full"
+                          style={{
+                            transform: 'rotateY(180deg)',
+                            backfaceVisibility: 'hidden',
+                            WebkitBackfaceVisibility: 'hidden',
+                          }}
+                        >
+                          <VisitingCardFace
+                            card={activeCard}
+                            companyName={activeCompanyName}
+                            side="back"
+                            className="h-full w-full shadow-[0_30px_60px_-18px_rgba(16,30,53,0.45)] ring-1 ring-gold-400/60"
+                          />
+                        </div>
+                      </div>
+                    </motion.div>
+                  </AnimatePresence>
                 </div>
 
-                {/* Front Card (Bottom-Right, contact face floating forward) */}
-                <div
-                  ref={frontCardRef}
-                  onClick={() => hasRealCards && setPreviewCard(activeCard)}
-                  className={`absolute bottom-0 right-0 z-10 w-[78%] transition-transform duration-500 will-change-transform ${
-                    hasRealCards ? 'cursor-pointer hover:scale-[1.03]' : ''
-                  }`}
-                  style={{ transformStyle: 'preserve-3d' }}
-                >
-                  <VisitingCardFace
-                    card={activeCard}
-                    companyName={activeCompanyName}
-                    side="back"
-                    className="shadow-[0_30px_60px_-18px_rgba(16,30,53,0.45)] ring-1 ring-gold-400/60"
-                  />
+                {/* Controls Row: Flip button (always shown), Prev/Next Arrows, Dots & Counter (hidden when only 1 card) */}
+                <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                  {canNavigate && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handlePrevCard();
+                      }}
+                      aria-label="Previous visiting card"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 bg-white text-navy-900 shadow-sm transition-all duration-200 hover:border-gold-500 hover:bg-navy-900 hover:text-gold-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+
+                  {canNavigate && (
+                    <div className="flex items-center gap-2 px-1" role="tablist" aria-label="Select visiting card">
+                      {deckCards.map((card, idx) => {
+                        const isCurrent = idx === safeIndex;
+                        return (
+                          <button
+                            key={card.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isCurrent}
+                            aria-label={`Show card ${idx + 1} of ${totalCards}: ${card.manager_name || 'Visiting card'}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              goToIndex(idx, idx > safeIndex ? 1 : -1);
+                            }}
+                            className={`h-2.5 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2 ${
+                              isCurrent
+                                ? 'w-7 bg-navy-900'
+                                : 'w-2.5 bg-slate-300 hover:bg-gold-500'
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {canNavigate && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleNextCard();
+                      }}
+                      aria-label="Next visiting card"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 bg-white text-navy-900 shadow-sm transition-all duration-200 hover:border-gold-500 hover:bg-navy-900 hover:text-gold-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+                    >
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+
+                  {/* Separate Flip button so flipping never conflicts with click-for-next */}
+                  <button
+                    type="button"
+                    onClick={handleToggleFlip}
+                    aria-pressed={isFlipped}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-gold-500/60 bg-gold-500/12 px-4 py-2 text-xs font-bold text-navy-900 shadow-sm transition-all duration-200 hover:border-gold-500 hover:bg-gold-500 hover:text-navy-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+                  >
+                    <RotateCw
+                      className={`h-3.5 w-3.5 transition-transform duration-300 ${
+                        isFlipped ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{isFlipped ? 'Flip to Front' : 'Flip Card'}</span>
+                  </button>
+                </div>
+
+                {/* Active card caption & counter (counter hidden when only 1 card) */}
+                <div className="mt-3 text-center">
+                  <p className="text-xs font-medium text-slate-600">
+                    {canNavigate && (
+                      <span className="mr-2 inline-flex items-center rounded-full bg-navy-900/8 px-2.5 py-0.5 font-numeric text-[11px] font-bold text-navy-900">
+                        {safeIndex + 1} / {totalCards}
+                      </span>
+                    )}
+                    {hasRealCards && (
+                      <>
+                        <strong className="font-bold text-navy-900">
+                          {activeCard.manager_name}
+                        </strong>
+                        {activeCard.designation ? ` · ${activeCard.designation}` : ''}
+                      </>
+                    )}
+                    {canNavigate && (
+                      <span className="ml-2 hidden text-[11px] text-slate-400 sm:inline">
+                        · Click card or swipe for next
+                      </span>
+                    )}
+                  </p>
                 </div>
               </div>
-
-              {hasRealCards && (
-                <p className="mt-4 text-center text-xs font-medium text-slate-600">
-                  Showing official card for{' '}
-                  <strong className="font-bold text-navy-900">{activeCard.manager_name}</strong>
-                  {activeCard.designation ? ` · ${activeCard.designation}` : ''}
-                </p>
-              )}
             </div>
 
             {/* RIGHT SIDE: Clean White Info Panel */}

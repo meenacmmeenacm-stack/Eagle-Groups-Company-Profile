@@ -71,6 +71,52 @@ export function getFileExtension(filename = '') {
   return filename.slice(idx + 1).toLowerCase();
 }
 
+export function isHtmlFileName(nameOrUrl = '') {
+  const clean = String(nameOrUrl || '').split('?')[0].split('#')[0].toLowerCase();
+  return clean.endsWith('.html') || clean.endsWith('.htm');
+}
+
+/**
+ * Validates that a File is a real PDF or HTML/HTM brochure within MAX_BROCHURE_PDF_BYTES.
+ * Returns { kind: 'pdf' | 'html', ext, mimeType }.
+ */
+export async function validateBrochureFile(file) {
+  if (!file) {
+    throw new Error('Please choose a PDF, HTML, or HTM brochure file to upload.');
+  }
+
+  const ext = getFileExtension(file.name);
+  if (ext === 'pdf') {
+    await validateBrochurePdfFile(file);
+    return { kind: 'pdf', ext: 'pdf', mimeType: 'application/pdf' };
+  }
+
+  if (ext === 'html' || ext === 'htm') {
+    const allowedMimes = ['', 'text/html', 'application/xhtml+xml', 'application/octet-stream'];
+    const mime = String(file.type || '').split(';')[0].trim().toLowerCase();
+    if (!allowedMimes.includes(mime)) {
+      throw new Error('Only PDF, .html, or .htm files are allowed for brochures.');
+    }
+    if (file.size === 0) {
+      throw new Error('The selected HTML file is empty (0 B). Please choose a valid HTML file.');
+    }
+    if (file.size > MAX_BROCHURE_PDF_BYTES) {
+      throw new Error(
+        `This file is ${formatFileSize(file.size)}, which exceeds the maximum allowed size of ${MAX_BROCHURE_PDF_LABEL}.`
+      );
+    }
+
+    // Reject binary files renamed to .html by checking sample for NUL bytes
+    const sample = new Uint8Array(await file.slice(0, 512).arrayBuffer());
+    if (sample.includes(0)) {
+      throw new Error('The selected file appears to be binary rather than a valid HTML document.');
+    }
+    return { kind: 'html', ext, mimeType: 'text/html' };
+  }
+
+  throw new Error('Only PDF, .html, or .htm files are allowed for brochures.');
+}
+
 /**
  * Validates that a File is a real PDF within MAX_BROCHURE_PDF_BYTES.
  * Throws a clear user-friendly Error on failure.

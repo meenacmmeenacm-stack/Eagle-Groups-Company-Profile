@@ -251,7 +251,7 @@ export function AdminFeedbackTab({ feedback = [], onUpdateFeedback, onDeleteFeed
                       {fb.customer_name}
                     </h3>
                     <p className="truncate text-xs text-ink-secondary">
-                      {fb.email}
+                      {fb.email || 'No email provided'}
                       {fb.company_name ? ` · ${fb.company_name}` : ''}
                     </p>
                     <p className="mt-0.5 text-[0.7rem] font-medium text-slate-500">
@@ -295,7 +295,7 @@ export function AdminFeedbackTab({ feedback = [], onUpdateFeedback, onDeleteFeed
                   <p className="mt-2 text-sm font-semibold text-navy-900">{fb.subject}</p>
                 )}
                 <p className="mt-1.5 line-clamp-3 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
-                  {fb.message}
+                  {fb.message?.trim() || 'No written message provided.'}
                 </p>
               </div>
 
@@ -368,7 +368,7 @@ export function AdminFeedbackTab({ feedback = [], onUpdateFeedback, onDeleteFeed
             <div className="flex items-center justify-between bg-navy-900 px-6 py-4 text-white">
               <div>
                 <h3 className="font-display text-lg font-bold">{selected.customer_name}</h3>
-                <p className="text-xs text-slate-300">{selected.email}</p>
+                <p className="text-xs text-slate-300">{selected.email || 'No email provided'}</p>
               </div>
               <button
                 type="button"
@@ -440,7 +440,7 @@ export function AdminFeedbackTab({ feedback = [], onUpdateFeedback, onDeleteFeed
                   Message
                 </p>
                 <p className="mt-1 max-h-60 overflow-y-auto whitespace-pre-line rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-navy-900">
-                  {selected.message}
+                  {selected.message?.trim() || 'No written message provided.'}
                 </p>
               </div>
 

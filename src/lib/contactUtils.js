@@ -7,10 +7,15 @@ export function buildTelHref(phone = '') {
   return cleaned ? `tel:${cleaned}` : '#';
 }
 
-export function buildMailtoHref(email = '', subject = 'Enquiry — Eagle Groups') {
+export function buildMailtoHref(email = '', subject = 'Enquiry — Eagle Groups', body = '') {
   const trimmed = email.trim();
   if (!trimmed) return '#';
-  return `mailto:${trimmed}?subject=${encodeURIComponent(subject)}`;
+  const params = new URLSearchParams();
+  if (subject) params.set('subject', subject);
+  if (body) params.set('body', body);
+  // Use %20 instead of + for better mail client compatibility
+  const query = params.toString().replace(/\+/g, '%20');
+  return query ? `mailto:${trimmed}?${query}` : `mailto:${trimmed}`;
 }
 
 export function buildWhatsAppHref(phoneOrDigits = '', message = 'Hello Eagle Groups, I would like to enquire about your services.') {

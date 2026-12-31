@@ -15,7 +15,6 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { pdfjsLib } from '../lib/pdfThumbnail';
-import { formatFileSize } from '../lib/uploadLimits';
 
 /**
  * Lazy-rendered thumbnail for a single PDF page inside the viewer strip.
@@ -404,8 +403,7 @@ export function CompanyProfileViewerModal({
                     {documentItem.title}
                   </h2>
                   <p className="truncate text-[0.7rem] text-slate-300">
-                    {documentItem.category || 'Company Profile'} ·{' '}
-                    {formatFileSize(documentItem.file_size_bytes)}
+                    {documentItem.category || 'Company Profile'}
                     {numPages > 0 ? ` · ${numPages} ${numPages === 1 ? 'page' : 'pages'}` : ''}
                   </p>
                 </div>

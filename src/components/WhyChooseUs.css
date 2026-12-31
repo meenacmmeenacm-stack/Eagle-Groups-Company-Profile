@@ -1,4 +1,4 @@
-/* Scoped styles for the Why Choose Us visual showcase & living animations */
+/* Scoped styles for the Why Choose Us section with dynamic interactive highlight */
 
 .wcu-showcase-section {
   background: linear-gradient(180deg, #faf9f5 0%, #f7f5ee 100%);
@@ -9,7 +9,7 @@
   overflow: hidden;
   border-radius: 1.25rem;
   border: 1px solid rgba(197, 163, 74, 0.28);
-  background-color: #faf9f5;
+  background: linear-gradient(180deg, #faf9f5 0%, #f8f7f3 50%, #f4f3ef 100%);
   box-shadow:
     0 24px 54px -26px rgba(16, 36, 63, 0.28),
     0 4px 14px -4px rgba(16, 36, 63, 0.08);
@@ -32,10 +32,25 @@
     0 0 0 1px rgba(197, 163, 74, 0.4);
 }
 
+/* =========================================================
+   LEFT SIDE VISUAL (Unchanged image + perspective crest)
+   ========================================================= */
+.wcu-left-visual {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.wcu-bg-img {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
 /* Official Eagle crest mounted in exact perspective on the glass tower */
 .wcu-crest-anchor {
   position: absolute;
-  left: 20.80%;
+  left: 20.8%;
   top: 59.08%;
   width: 5.98%;
   aspect-ratio: 1 / 1;
@@ -67,17 +82,58 @@
   }
 }
 
-/* Right-side timeline traveling gold light runner (exact X = 48.42%) */
-.wcu-runner-track {
+/* =========================================================
+   RIGHT SIDE — INTERACTIVE TIMELINE PANEL (Desktop overlay)
+   Starts cleanly at left: 45.2% (past eagle watermark edge)
+   with exact sampled ivory background match for zero seam.
+   ========================================================= */
+.wcu-right-panel {
   position: absolute;
-  left: 48.42%;
-  top: 8.5%;
-  bottom: 8.5%;
-  width: 4px;
+  left: 45.4%;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 2.2% 3.6% 2.2% 1.6%;
+  background: linear-gradient(
+    90deg,
+    rgba(250, 249, 245, 0) 0%,
+    rgba(249, 248, 244, 0.88) 4%,
+    #f9f8f4 8%
+  );
+}
+
+.wcu-right-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  left: 6%;
+  background: linear-gradient(180deg, #faf9f5 0%, #f9f8f4 50%, #f5f4f0 100%);
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Continuous vertical gold timeline line */
+.wcu-timeline-line {
+  position: absolute;
+  left: 5.5%;
+  top: 9.2%;
+  bottom: 9.2%;
+  width: 1.5px;
   transform: translateX(-50%);
+  background: linear-gradient(
+    180deg,
+    rgba(197, 163, 74, 0.55) 0%,
+    #c5a34a 15%,
+    #c5a34a 85%,
+    rgba(197, 163, 74, 0.55) 100%
+  );
   pointer-events: none;
   overflow: hidden;
-  z-index: 10;
+  z-index: 1;
 }
 
 .wcu-runner-beam {
@@ -118,96 +174,151 @@
   }
 }
 
-/* Cascading golden pulse ripples centered on all 6 timeline dots */
-.wcu-dot-ripple {
+.wcu-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-rows: repeat(6, 1fr);
+  height: 100%;
+  width: 100%;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.wcu-list-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-left: 7.4%;
+  padding-right: 1.2%;
+}
+
+/* Dot sitting directly on the vertical gold timeline line */
+.wcu-timeline-dot {
   position: absolute;
-  left: 48.42%;
-  width: 1.15%;
-  aspect-ratio: 1 / 1;
+  left: calc(5.5% - 1.6% / 0.984);
+  /* Align dot center identically to .wcu-timeline-line left: 5.5% relative to .wcu-right-panel */
+  top: 50%;
+  width: 10px;
+  height: 10px;
   border-radius: 9999px;
-  border: 2px solid #d8b45a;
-  transform: translate(-50%, -50%) scale(0.9);
+  background-color: #faf9f5;
+  border: 2px solid #c5a34a;
+  transform: translate(-50%, -50%);
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.3s ease;
+  z-index: 5;
   pointer-events: none;
-  opacity: 0;
-  z-index: 11;
 }
 
-.wcu-showcase-section.wcu-in .wcu-dot-ripple {
-  animation: wcu-ripple-wave 4.6s ease-out infinite;
+.wcu-timeline-dot.is-active {
+  background-color: #c5a34a;
+  border-color: #e6c873;
+  transform: translate(-50%, -50%) scale(1.15);
+  box-shadow:
+    0 0 0 4px rgba(197, 163, 74, 0.28),
+    0 0 14px rgba(216, 180, 90, 0.72);
 }
 
-@keyframes wcu-ripple-wave {
+.wcu-dot-glow-ring {
+  position: absolute;
+  inset: -5px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(216, 180, 90, 0.7);
+  animation: wcu-dot-pulse 2.4s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes wcu-dot-pulse {
   0% {
-    transform: translate(-50%, -50%) scale(0.9);
+    transform: scale(0.85);
     opacity: 0.9;
   }
-  28% {
-    transform: translate(-50%, -50%) scale(2.8);
+  70% {
+    transform: scale(1.85);
     opacity: 0;
   }
   100% {
-    transform: translate(-50%, -50%) scale(2.8);
+    transform: scale(1.85);
     opacity: 0;
   }
 }
 
-/* Interactive subtle hover highlight bands for rows 01–06 */
-.wcu-row-hover {
-  position: absolute;
-  left: 50.5%;
-  right: 4.5%;
-  border-radius: 14px;
-  background: linear-gradient(
-    90deg,
-    rgba(216, 180, 90, 0.1) 0%,
-    rgba(216, 180, 90, 0.04) 60%,
-    transparent 100%
-  );
-  border: 1px solid rgba(197, 163, 74, 0.25);
-  opacity: 0;
-  transform: translateX(-6px);
-  transition:
-    opacity 0.28s ease,
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  z-index: 9;
-}
-
-.wcu-row-hover:hover {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-/* Row 05 – Trusted Partnerships breathing golden sheen sweep */
-.wcu-row5-sheen-wrap {
-  position: absolute;
-  left: 50.5%;
-  top: 66.8%;
-  right: 4.8%;
-  height: 13.3%;
-  border-radius: 9999px;
+/* Interactive row button — identical box model in normal & active states (zero layout shift) */
+.wcu-item-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 88%;
+  min-height: 0;
+  padding: 0 3.2%;
+  gap: 2.8%;
+  text-align: left;
+  cursor: pointer;
   overflow: hidden;
-  pointer-events: none;
-  z-index: 10;
+  border-radius: 16px;
+  border: 1.5px solid transparent;
+  background-color: transparent;
+  box-shadow: 0 0 0 rgba(16, 36, 63, 0);
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.wcu-row5-sheen {
+.wcu-item-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(102deg, #0c213b 0%, #143054 55%, #0e2440 100%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.wcu-item-card:focus-visible {
+  outline: 2px solid #c5a34a;
+  outline-offset: 2px;
+}
+
+.wcu-item-card.is-active {
+  border-color: #c5a34a;
+  box-shadow:
+    0 14px 30px -14px rgba(16, 36, 63, 0.5),
+    0 0 18px -4px rgba(197, 163, 74, 0.42);
+}
+
+.wcu-item-card.is-active::before {
+  opacity: 1;
+}
+
+/* Active navy card breathing gold sheen sweep */
+.wcu-active-sheen {
   position: absolute;
   inset: 0 auto 0 0;
   width: 28%;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 232, 158, 0.32) 50%,
+    rgba(255, 232, 158, 0.22) 50%,
     transparent 100%
   );
   opacity: 0;
+  pointer-events: none;
 }
 
-.wcu-showcase-section.wcu-in .wcu-row5-sheen {
-  animation: wcu-row5-sweep 5.4s ease-in-out 1.2s infinite;
+.wcu-showcase-section.wcu-in .wcu-item-card.is-active .wcu-active-sheen {
+  animation: wcu-row-sweep 4.8s ease-in-out 0.6s infinite;
 }
 
-@keyframes wcu-row5-sweep {
+@keyframes wcu-row-sweep {
   0% {
     transform: translateX(-140%) skewX(-22deg);
     opacity: 0;
@@ -224,36 +335,261 @@
   }
 }
 
-/* Subtle pulsing ring on all 6 circular icon badges */
-.wcu-badge-halo {
-  position: absolute;
-  left: 54.3%;
-  width: 4.6%;
-  aspect-ratio: 1 / 1;
+/* Circular navy icon badge with gold outline */
+.wcu-icon-badge {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: clamp(32px, 3.85vw, 52px);
+  height: clamp(32px, 3.85vw, 52px);
   border-radius: 9999px;
-  border: 1.5px solid rgba(216, 180, 90, 0.65);
-  transform: translate(-50%, -50%) scale(0.96);
-  pointer-events: none;
+  background-color: #10243f;
+  border: 2px solid #c5a34a;
+  color: #e2c267;
+  box-shadow: 0 4px 10px -4px rgba(16, 36, 63, 0.35);
+  transition:
+    border-color 0.3s ease,
+    background-color 0.3s ease,
+    color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.wcu-item-card.is-active .wcu-icon-badge {
+  background-color: rgba(11, 28, 52, 0.85);
+  border-color: #e2c267;
+  color: #f3d988;
+  box-shadow: 0 0 0 3px rgba(197, 163, 74, 0.16);
+}
+
+.wcu-icon-svg {
+  width: 50%;
+  height: 50%;
+}
+
+/* Large gold number (01–06) */
+.wcu-number {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  font-family: var(--font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: clamp(1rem, 1.85vw, 1.65rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: #c5a34a;
+  transition: color 0.3s ease;
+}
+
+.wcu-item-card.is-active .wcu-number {
+  color: #e6c873;
+}
+
+/* Subtle vertical divider between number and text */
+.wcu-vdivider {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 1px;
+  width: 1px;
+  height: 56%;
+  background-color: rgba(16, 36, 63, 0.14);
+  transition: background-color 0.3s ease;
+}
+
+.wcu-item-card.is-active .wcu-vdivider {
+  background-color: rgba(230, 200, 115, 0.45);
+}
+
+/* Title & description stack */
+.wcu-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.wcu-title {
+  font-family: var(--font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
+  font-size: clamp(0.76rem, 1.15vw, 1.08rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: #10243f;
+  transition: color 0.3s ease;
+}
+
+.wcu-item-card.is-active .wcu-title {
+  color: #ffffff;
+}
+
+.wcu-desc {
+  font-size: clamp(0.62rem, 0.85vw, 0.82rem);
+  font-weight: 400;
+  line-height: 1.32;
+  color: #52647a;
+  transition: color 0.3s ease;
+}
+
+.wcu-item-card.is-active .wcu-desc {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* Subtle horizontal separator between inactive items */
+.wcu-row-sep {
+  position: absolute;
+  left: 11%;
+  right: 4%;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(197, 163, 74, 0.25) 0%,
+    rgba(16, 36, 63, 0.1) 50%,
+    transparent 100%
+  );
   opacity: 0;
-  z-index: 9;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
 }
 
-.wcu-showcase-section.wcu-in .wcu-badge-halo {
-  animation: wcu-halo-breathe 4.6s ease-out infinite;
+.wcu-row-sep.is-visible {
+  opacity: 1;
 }
 
-@keyframes wcu-halo-breathe {
-  0% {
-    transform: translate(-50%, -50%) scale(0.96);
-    opacity: 0.7;
+/* Ensure timeline dot X aligns identically to the vertical line */
+@media (min-width: 768px) {
+  .wcu-timeline-line {
+    left: 28px;
   }
-  30% {
-    transform: translate(-50%, -50%) scale(1.24);
-    opacity: 0;
+
+  .wcu-right-panel {
+    padding-left: 0;
+    padding-right: 3.5%;
   }
-  100% {
-    transform: translate(-50%, -50%) scale(1.24);
-    opacity: 0;
+
+  .wcu-list-item {
+    padding-left: 48px;
+    padding-right: 0;
+  }
+
+  .wcu-timeline-dot {
+    left: 28px;
+  }
+
+  .wcu-row-sep {
+    left: 64px;
+    right: 16px;
+  }
+}
+
+/* =========================================================
+   MOBILE / SMALL TABLET STACKED LAYOUT (< 768px)
+   Keeps the left visual cropped cleanly above the touchable
+   6-item vertical timeline with zero horizontal overflow.
+   ========================================================= */
+@media (max-width: 767px) {
+  .wcu-left-visual {
+    aspect-ratio: 45 / 50;
+    width: 100%;
+    background-color: #faf9f5;
+  }
+
+  .wcu-left-visual::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 12%;
+    background: linear-gradient(180deg, rgba(250, 249, 245, 0) 0%, #faf9f5 100%);
+    pointer-events: none;
+  }
+
+  .wcu-bg-img {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 222%;
+    max-width: none;
+    height: auto;
+  }
+
+  .wcu-crest-anchor {
+    left: 46.2%;
+    top: 59.08%;
+    width: 13.3%;
+  }
+
+  .wcu-right-panel {
+    position: relative;
+    left: auto;
+    right: auto;
+    top: auto;
+    bottom: auto;
+    padding: 1.5rem 1rem 1.75rem;
+    background: linear-gradient(180deg, #faf9f5 0%, #f5f3ec 100%);
+  }
+
+  .wcu-right-panel::before {
+    display: none;
+  }
+
+  .wcu-timeline-line {
+    left: 24px;
+    top: 2.2rem;
+    bottom: 2.4rem;
+  }
+
+  .wcu-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    height: auto;
+  }
+
+  .wcu-list-item {
+    padding-left: 42px;
+    padding-right: 0;
+  }
+
+  .wcu-timeline-dot {
+    left: 8px;
+  }
+
+  .wcu-item-card {
+    height: auto;
+    min-height: 76px;
+    padding: 0.75rem 0.9rem;
+    gap: 0.7rem;
+  }
+
+  .wcu-icon-badge {
+    width: 40px;
+    height: 40px;
+  }
+
+  .wcu-number {
+    font-size: 1.15rem;
+  }
+
+  .wcu-vdivider {
+    height: 36px;
+  }
+
+  .wcu-title {
+    font-size: 0.92rem;
+  }
+
+  .wcu-desc {
+    font-size: 0.76rem;
+    line-height: 1.38;
+  }
+
+  .wcu-row-sep {
+    left: 52px;
+    right: 8px;
   }
 }
 
@@ -266,16 +602,13 @@
 
   .wcu-crest-img,
   .wcu-runner-beam,
-  .wcu-dot-ripple,
-  .wcu-row5-sheen,
-  .wcu-badge-halo {
+  .wcu-dot-glow-ring,
+  .wcu-active-sheen {
     animation: none !important;
   }
 
   .wcu-runner-beam,
-  .wcu-dot-ripple,
-  .wcu-row5-sheen,
-  .wcu-badge-halo {
+  .wcu-active-sheen {
     display: none !important;
   }
 }

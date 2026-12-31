@@ -2,8 +2,10 @@ import { useRef, useState } from 'react';
 import {
   CheckCircle2,
   CloudUpload,
+  Code2,
   Download,
   Edit3,
+  ExternalLink,
   Eye,
   EyeOff,
   FileText,
@@ -21,17 +23,20 @@ import { supabase, supabasePublishableKey, supabaseUrl } from '../../lib/supabas
 import {
   formatDisplayDate,
   formatFileSize,
+  getFileExtension,
+  isHtmlFileName,
   MAX_BROCHURE_PDF_LABEL,
   MAX_IMAGE_MB,
   RESUMABLE_UPLOAD_THRESHOLD_BYTES,
   SITE_MEDIA_BUCKET,
-  validateBrochurePdfFile,
+  validateBrochureFile,
   validateImageAssetFile,
 } from '../../lib/uploadLimits';
 import { uploadFileToStorage } from '../../lib/resumableUpload';
 import { inspectPdfFile } from '../../lib/pdfThumbnail';
 import { ConfirmDialog } from './ConfirmDialog';
 import { CompanyProfileViewerModal } from '../CompanyProfileViewerModal';
+import { HtmlBrochureViewerModal } from '../HtmlBrochureViewerModal';
 
 const CATEGORIES = ['Company Profile', 'Brochure', 'Presentation'];
 
@@ -44,15 +49,16 @@ function sanitizeBaseName(name = 'brochure') {
   return (
     name
       .toLowerCase()
-      .replace(/\.pdf$/i, '')
+      .replace(/\.(pdf|html|htm)$/i, '')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'brochure'
   );
 }
 
-function readableFilename(title = 'Eagle-Groups-Company-Profile') {
+function readableFilename(title = 'Eagle-Groups-Company-Profile', sourceName = '') {
+  const ext = isHtmlFileName(sourceName) ? (getFileExtension(sourceName) || 'html') : 'pdf';
   const slug = title.replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '');
-  return `${slug || 'Eagle-Groups-Company-Profile'}.pdf`;
+  return `${slug || 'Eagle-Groups-Company-Profile'}.${ext}`;
 }
 
 export function AdminBrochuresTab({
@@ -76,6 +82,8 @@ export function AdminBrochuresTab({
 
   const [pdfFile, setPdfFile] = useState(null);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState('');
+  const [selectedFileMeta, setSelectedFileMeta] = useState(null); // { kind: 'pdf'|'html', ext, mimeType }
+  const [selectedHtmlText, setSelectedHtmlText] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [detectedPages, setDetectedPages] = useState(0);
   const [coverBlob, setCoverBlob] = useState(null);
@@ -90,6 +98,7 @@ export function AdminBrochuresTab({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [busy, setBusy] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
+  const [previewHtmlDoc, setPreviewHtmlDoc] = useState(null);
 
   const activeUploadRef = useRef(null);
   const formRef = useRef(null);
@@ -114,6 +123,8 @@ export function AdminBrochuresTab({
     setIsFeatured(false);
     setPdfFile(null);
     setPdfPreviewUrl('');
+    setSelectedFileMeta(null);
+    setSelectedHtmlText(null);
     setIsDragging(false);
     dragDepthRef.current = 0;
     setDetectedPages(0);
@@ -139,6 +150,8 @@ export function AdminBrochuresTab({
     setIsFeatured(Boolean(item.is_featured));
     setPdfFile(null);
     setPdfPreviewUrl('');
+    setSelectedFileMeta(null);
+    setSelectedHtmlText(null);
     setIsDragging(false);
     dragDepthRef.current = 0;
     setDetectedPages(Number(item.page_count) || 0);
@@ -159,15 +172,35 @@ export function AdminBrochuresTab({
     setStatus(null);
 
     try {
-      await validateBrochurePdfFile(file);
+      const meta = await validateBrochureFile(file);
       revokePreview(pdfPreviewUrl);
       setPdfFile(file);
+      setSelectedFileMeta(meta);
       setPdfPreviewUrl(URL.createObjectURL(file));
+
       if (!title.trim()) {
-        setTitle(file.name.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').trim());
+        setTitle(file.name.replace(/\.(pdf|html|htm)$/i, '').replace(/[-_]+/g, ' ').trim());
       }
 
-      // Extract page count and auto-generate page-1 cover thumbnail when no custom cover uploaded
+      if (meta.kind === 'html') {
+        setDetectedPages(0);
+        try {
+          const htmlContent = await file.text();
+          setSelectedHtmlText(htmlContent);
+        } catch {
+          setSelectedHtmlText(null);
+        }
+        if (coverIsAuto) {
+          revokePreview(coverPreviewUrl);
+          setCoverBlob(null);
+          setCoverPreviewUrl(editing?.cover_image_url || '');
+          setCoverIsAuto(false);
+        }
+        return;
+      }
+
+      setSelectedHtmlText(null);
+      // Extract page count and auto-generate page-1 cover thumbnail for PDFs
       try {
         const { pageCount, thumbnailBlob } = await inspectPdfFile(file);
         setDetectedPages(pageCount);
@@ -181,7 +214,7 @@ export function AdminBrochuresTab({
         console.warn('[PDF Inspect Warning]', inspectErr);
       }
     } catch (error) {
-      showError(error.message || 'Invalid PDF file. Please select a valid PDF under 50 MB.');
+      showError(error.message || 'Invalid brochure file. Please select a PDF, .html, or .htm file under 50 MB.');
     }
   };
 
@@ -197,6 +230,8 @@ export function AdminBrochuresTab({
     revokePreview(pdfPreviewUrl);
     setPdfFile(null);
     setPdfPreviewUrl('');
+    setSelectedFileMeta(null);
+    setSelectedHtmlText(null);
     setDetectedPages(editing ? Number(editing.page_count) || 0 : 0);
     if (coverIsAuto) {
       revokePreview(coverPreviewUrl);
@@ -248,6 +283,17 @@ export function AdminBrochuresTab({
 
   const handlePreviewSelectedPdf = () => {
     if (pdfFile && pdfPreviewUrl) {
+      if (selectedFileMeta?.kind === 'html') {
+        setPreviewHtmlDoc({
+          id: 'local-html-preview',
+          title: title.trim() || pdfFile.name.replace(/\.(html|htm)$/i, ''),
+          category,
+          public_url: '',
+          localHtmlText: selectedHtmlText ?? '',
+          file_size_bytes: pdfFile.size,
+        });
+        return;
+      }
       setPreviewDoc({
         id: 'local-preview',
         title: title.trim() || pdfFile.name.replace(/\.pdf$/i, ''),
@@ -257,7 +303,11 @@ export function AdminBrochuresTab({
         page_count: detectedPages,
       });
     } else if (editing?.public_url) {
-      setPreviewDoc(editing);
+      if (isHtmlFileName(editing.file_path || editing.original_file_name || editing.public_url)) {
+        setPreviewHtmlDoc(editing);
+      } else {
+        setPreviewDoc(editing);
+      }
     }
   };
 
@@ -293,7 +343,7 @@ export function AdminBrochuresTab({
       return;
     }
     if (!editing && !pdfFile) {
-      showError('Please select a PDF file to upload.');
+      showError('Please select a PDF, .html, or .htm file to upload.');
       return;
     }
 
@@ -324,14 +374,16 @@ export function AdminBrochuresTab({
       let pageCount = detectedPages || Number(editing?.page_count) || 0;
 
       if (pdfFile) {
-        setProgressLabel('Uploading PDF…');
+        const meta = selectedFileMeta || (await validateBrochureFile(pdfFile));
+        const isHtmlUpload = meta.kind === 'html';
+        setProgressLabel(isHtmlUpload ? 'Uploading HTML brochure…' : 'Uploading PDF…');
         setBytesProgress({ loaded: 0, total: pdfFile.size });
-        const dest = `brochures/${companySlug}/${timestamp}-${sanitizeBaseName(pdfFile.name)}.pdf`;
+        const dest = `brochures/${companySlug}/${timestamp}-${sanitizeBaseName(pdfFile.name)}.${meta.ext}`;
         const controller = uploadFileToStorage({
           file: pdfFile,
           bucket: SITE_MEDIA_BUCKET,
           filePath: dest,
-          contentType: 'application/pdf',
+          contentType: meta.mimeType,
           supabaseUrl,
           publishableKey: supabasePublishableKey,
           accessToken: session.access_token,
@@ -351,6 +403,7 @@ export function AdminBrochuresTab({
         publicUrl = urlData?.publicUrl || '';
         fileSizeBytes = pdfFile.size;
         originalFileName = pdfFile.name;
+        if (isHtmlUpload) pageCount = 0;
       }
 
       let coverImagePath = editing?.cover_image_path || '';
@@ -517,7 +570,7 @@ export function AdminBrochuresTab({
               {editing ? `Edit Document: ${editing.title}` : 'Company Profile & Brochures'}
             </h2>
             <p className="mt-1 text-xs text-ink-secondary">
-              PDF only · Maximum size: {MAX_BROCHURE_PDF_LABEL}. Files over 6 MB use resumable 6 MB chunked uploads.
+              PDF, HTML (.html / .htm) · Maximum size: {MAX_BROCHURE_PDF_LABEL}. Files over 6 MB use resumable 6 MB chunked uploads.
             </p>
           </div>
           {editing && (
@@ -622,17 +675,17 @@ export function AdminBrochuresTab({
 
         {/* File & Cover Row */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Drag & Drop PDF Upload Zone */}
+          {/* Drag & Drop PDF / HTML Upload Zone */}
           <div className="lg:col-span-7">
             <p className="mb-1.5 text-xs font-bold text-navy-900">
-              {editing ? 'Replace PDF File (optional)' : 'PDF File *'}
+              {editing ? 'Replace Brochure File (optional)' : 'Brochure File (PDF or HTML) *'}
             </p>
 
             <input
               ref={pdfInputRef}
               id="brochure-pdf-input"
               type="file"
-              accept=".pdf,application/pdf"
+              accept=".pdf,.html,.htm,application/pdf,text/html"
               className="sr-only"
               disabled={saving}
               onChange={handleSelectPdf}
@@ -644,7 +697,7 @@ export function AdminBrochuresTab({
               onDragLeave={handleDragLeave}
               onDrop={handleDropPdf}
               role="region"
-              aria-label="Drag and drop PDF brochure upload area"
+              aria-label="Drag and drop PDF or HTML brochure upload area"
               className={`relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-5 py-7 text-center transition-all duration-200 ${
                 isDragging
                   ? 'border-gold-500 bg-amber-50/90 shadow-inner ring-4 ring-gold-500/15'
@@ -662,13 +715,13 @@ export function AdminBrochuresTab({
               </span>
 
               <h3 className="mt-3 font-display text-base font-bold text-navy-900">
-                {isDragging ? 'Drop your PDF here' : 'Drag & Drop Your Brochure Here'}
+                {isDragging ? 'Drop your PDF or HTML file here' : 'Drag & Drop Your Brochure Here'}
               </h3>
 
               <p className="mt-1 text-xs text-ink-secondary">
                 {isDragging
-                  ? 'Release to validate and attach your brochure PDF'
-                  : 'Drag your PDF file and drop it here to upload'}
+                  ? 'Release to validate and attach your brochure file'
+                  : 'Supports PDF (.pdf) and HTML (.html / .htm) brochures'}
               </p>
 
               <div className="my-3 flex w-full max-w-[180px] items-center gap-2">
@@ -684,12 +737,12 @@ export function AdminBrochuresTab({
                 className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-navy-900 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-gold-500 hover:text-navy-950 focus-within:ring-2 focus-within:ring-gold-500"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                {pdfFile ? 'Replace PDF' : editing ? 'Replace PDF' : 'Choose PDF'}
+                {pdfFile ? 'Replace File' : editing ? 'Replace File' : 'Choose PDF / HTML'}
               </label>
 
               <p className="mt-3 text-[0.72rem] font-medium text-ink-secondary">
                 Maximum file size: <strong className="text-navy-900">{MAX_BROCHURE_PDF_LABEL}</strong> ·
-                Supported format: <strong className="text-navy-900">PDF only</strong>
+                Supported formats: <strong className="text-navy-900">PDF, HTML, HTM</strong>
               </p>
             </div>
 
@@ -891,7 +944,11 @@ export function AdminBrochuresTab({
             ) : (
               <>
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                {saving ? 'Uploading…' : 'Upload PDF'}
+                {saving
+                  ? 'Uploading…'
+                  : selectedFileMeta?.kind === 'html'
+                    ? 'Upload HTML Brochure'
+                    : 'Upload Brochure'}
               </>
             )}
           </button>
@@ -908,11 +965,15 @@ export function AdminBrochuresTab({
         </h3>
         {sortedBrochures.length === 0 ? (
           <p className="mt-4 rounded-xl bg-surface-muted p-8 text-center text-sm text-ink-secondary">
-            No PDF brochures or company profiles uploaded yet.
+            No PDF or HTML brochures uploaded yet.
           </p>
         ) : (
           <div className="mt-4 divide-y divide-line-subtle">
-            {sortedBrochures.map((b) => (
+            {sortedBrochures.map((b) => {
+              const bIsHtml = isHtmlFileName(b.file_path || b.original_file_name || b.public_url);
+              const bDownloadName =
+                b.original_file_name || readableFilename(b.title, b.file_path || b.public_url);
+              return (
               <div
                 key={b.id}
                 className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between"
@@ -924,6 +985,10 @@ export function AdminBrochuresTab({
                       alt={`${b.title} cover`}
                       className="h-16 w-12 shrink-0 rounded-md border border-slate-200 object-cover shadow-sm"
                     />
+                  ) : bIsHtml ? (
+                    <span className="flex h-12 w-10 shrink-0 items-center justify-center rounded-lg bg-navy-900 text-gold-400">
+                      <Code2 className="h-5 w-5" aria-hidden="true" />
+                    </span>
                   ) : (
                     <span className="flex h-12 w-10 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600">
                       <FileText className="h-5 w-5" aria-hidden="true" />
@@ -932,6 +997,15 @@ export function AdminBrochuresTab({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-semibold text-navy-900">{b.title}</p>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[0.65rem] font-bold uppercase ${
+                          bIsHtml
+                            ? 'border border-gold-500/40 bg-gold-500/15 text-gold-800'
+                            : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {bIsHtml ? 'HTML' : 'PDF'}
+                      </span>
                       <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.65rem] font-bold text-navy-900">
                         {b.category || 'Brochure'}
                       </span>
@@ -948,7 +1022,7 @@ export function AdminBrochuresTab({
                     </div>
                     <p className="mt-0.5 text-xs text-ink-secondary">
                       {COMPANY_LABELS[b.company_slug] || b.company_slug}
-                      {b.page_count > 0 ? ` · ${b.page_count} pages` : ''} ·{' '}
+                      {!bIsHtml && b.page_count > 0 ? ` · ${b.page_count} pages` : ''} ·{' '}
                       {formatFileSize(b.file_size_bytes)} · Order {Number(b.sort_order) || 0} ·{' '}
                       {b.download_count || 0} downloads · Updated{' '}
                       {formatDisplayDate(b.updated_at || b.created_at)}
@@ -959,13 +1033,23 @@ export function AdminBrochuresTab({
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setPreviewDoc(b)}
+                    onClick={() => (bIsHtml ? setPreviewHtmlDoc(b) : setPreviewDoc(b))}
                     className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-navy-900 hover:border-gold-500"
                   >
                     <Eye className="h-3.5 w-3.5" /> Preview
                   </button>
+                  {bIsHtml && b.public_url && (
+                    <a
+                      href={b.public_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-navy-900 hover:border-gold-500"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" /> Open
+                    </a>
+                  )}
                   <a
-                    href={`${b.public_url}?download=${encodeURIComponent(readableFilename(b.title))}`}
+                    href={`${b.public_url}?download=${encodeURIComponent(bDownloadName)}`}
                     className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-navy-900 hover:border-gold-500"
                   >
                     <Download className="h-3.5 w-3.5" /> Download
@@ -1019,7 +1103,8 @@ export function AdminBrochuresTab({
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -1041,6 +1126,11 @@ export function AdminBrochuresTab({
       <CompanyProfileViewerModal
         documentItem={previewDoc}
         onClose={() => setPreviewDoc(null)}
+      />
+
+      <HtmlBrochureViewerModal
+        documentItem={previewHtmlDoc}
+        onClose={() => setPreviewHtmlDoc(null)}
       />
     </div>
   );

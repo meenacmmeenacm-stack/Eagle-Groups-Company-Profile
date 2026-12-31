@@ -6,6 +6,7 @@ import { SiteDataProvider } from './context/SiteDataContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { ScrollManager } from './components/ScrollManager';
+import { GlobalScrollEffects } from './components/GlobalScrollEffects';
 import { HomePage } from './pages/HomePage';
 
 // Code-split secondary pages & the full Admin Suite for faster initial homepage load
@@ -15,6 +16,11 @@ const AboutPage = lazy(() =>
 const IndustriesWeServePage = lazy(() =>
   import('./pages/IndustriesWeServePage').then((m) => ({
     default: m.IndustriesWeServePage,
+  }))
+);
+const OurClientsPage = lazy(() =>
+  import('./pages/OurClientsPage').then((m) => ({
+    default: m.OurClientsPage,
   }))
 );
 const LegalPage = lazy(() =>
@@ -94,6 +100,7 @@ function AppRoutes() {
               <Route path="/" element={<HomePage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/about/industries-we-serve" element={<IndustriesWeServePage />} />
+              <Route path="/about/our-clients" element={<OurClientsPage />} />
               <Route path="/company-profile-download" element={<CompanyProfileDownloadPage />} />
               <Route path="/brochures" element={<CompanyProfileDownloadPage />} />
               <Route path="/company-presentations" element={<CompanyPresentationsPage />} />
@@ -118,6 +125,7 @@ function AppRoutes() {
       </main>
 
       {!isAdminRoute && <Footer />}
+      {!isAdminRoute && <GlobalScrollEffects />}
     </div>
   );
 }

@@ -1,0 +1,196 @@
+/* Scoped styles for OurClientsPage (.clients-page)
+   Matches Eagle Groups India branding: Navy #001d45 / #101e35, Gold #d0ac51, Ivory #FAF9F5, White #FFFFFF */
+
+.clients-page {
+  overflow-x: clip;
+}
+
+/* Animation 1: Hero background subtle continuous zoom-in (11s smooth cycle) */
+@keyframes oc-hero-zoom {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Animation 2: Breadcrumb fade-in + slight upward motion */
+@keyframes oc-breadcrumb-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Animation 3: Eyebrow slide from left + gold accent line draw left-to-right */
+@keyframes oc-eyebrow-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes oc-line-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Animation 4: Staggered Main Heading reveal ("Our Clients &" + separate "Partners" reveal) */
+@keyframes oc-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes oc-partners-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.clients-page .oc-hero-bg {
+  background-size: cover;
+  background-position: 72% center;
+  background-repeat: no-repeat;
+  will-change: transform;
+  animation: oc-hero-zoom 11s ease-in-out infinite;
+}
+
+@media (min-width: 768px) {
+  .clients-page .oc-hero-bg {
+    background-position: center;
+  }
+}
+
+.clients-page .oc-hero-scrim {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 22, 54, 0.92) 0%,
+    rgba(0, 26, 62, 0.80) 48%,
+    rgba(0, 26, 62, 0.28) 76%,
+    rgba(0, 22, 54, 0.10) 100%
+  );
+}
+
+@media (min-width: 1024px) {
+  .clients-page .oc-hero-scrim {
+    background: linear-gradient(
+      90deg,
+      rgba(0, 24, 58, 0.36) 0%,
+      rgba(0, 24, 58, 0.14) 36%,
+      rgba(0, 24, 58, 0) 58%
+    );
+  }
+}
+
+.clients-page .oc-hero-breadcrumb {
+  animation: oc-breadcrumb-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
+}
+
+.clients-page .oc-hero-eyebrow {
+  animation: oc-eyebrow-slide 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+.clients-page .oc-hero-line {
+  animation: oc-line-draw 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+.clients-page .oc-hero-title-main {
+  animation: oc-fade-up 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+.clients-page .oc-hero-title-accent {
+  animation: oc-partners-reveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+}
+
+/* Animation 5: Subtitle fade-in from below with slight delay */
+.clients-page .oc-hero-subtitle {
+  animation: oc-fade-up 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both;
+}
+
+/* Animation 6: Scroll reveal for client logo gallery & cards (580ms smooth stagger) */
+.clients-page .oc-reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--oc-delay, 0ms);
+}
+
+.clients-page .oc-reveal.oc-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.clients-page .oc-logo-card {
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.clients-page .oc-logo-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(208, 172, 81, 0.72);
+  box-shadow: 0 12px 28px -10px rgba(16, 30, 53, 0.14);
+}
+
+.clients-page .oc-logo-card img {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.clients-page .oc-logo-card:hover img {
+  transform: scale(1.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clients-page .oc-hero-bg,
+  .clients-page .oc-hero-breadcrumb,
+  .clients-page .oc-hero-eyebrow,
+  .clients-page .oc-hero-line,
+  .clients-page .oc-hero-title-main,
+  .clients-page .oc-hero-title-accent,
+  .clients-page .oc-hero-subtitle {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .clients-page .oc-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .clients-page .oc-logo-card,
+  .clients-page .oc-logo-card img {
+    transform: none !important;
+    transition: none !important;
+  }
+}

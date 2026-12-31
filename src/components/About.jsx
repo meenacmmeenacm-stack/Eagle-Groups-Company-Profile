@@ -10,7 +10,6 @@ import {
 import { siteContent } from '../data/siteContent';
 import { supabase } from '../lib/supabase';
 import { gsap } from '../lib/gsap';
-import { VisionMissionEditorial } from './VisionMissionEditorial';
 
 export function About() {
   const { about } = siteContent;
@@ -60,7 +59,7 @@ export function About() {
       target: 8,
       suffix: '+',
       label: 'States Served',
-      note: '4 Branches',
+      note: '3 Branches',
     },
   ];
 
@@ -85,8 +84,6 @@ export function About() {
 
   const introParagraph = liveAbout?.intro?.trim() || about.story[0];
   const overviewParagraph = liveAbout?.history?.trim() || about.story[1];
-  const visionText = liveAbout?.vision?.trim() || about.vision.text;
-  const missionText = liveAbout?.mission?.trim() || about.mission.text;
   const buildingImageSrc = liveAbout?.image_url?.trim() || '/images/hero-corporate.jpg';
 
   useEffect(() => {
@@ -438,14 +435,6 @@ export function About() {
             );
           })}
         </div>
-
-        {/* 4. ASYMMETRIC EDITORIAL VISION & MISSION */}
-        <VisionMissionEditorial
-          visionLabel={about.vision.label}
-          missionLabel={about.mission.label}
-          visionText={visionText}
-          missionText={missionText}
-        />
       </div>
 
       {/* Subtle divider line flowing smoothly into Why Choose Us */}

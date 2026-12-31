@@ -1,4 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  Award,
+  Handshake,
+  Lightbulb,
+  ShieldCheck,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import './WhyChooseUs.css';
 
 const REASONS = [
@@ -6,56 +14,44 @@ const REASONS = [
     number: '01',
     title: 'Quality Excellence',
     description: 'Commitment to maintaining high standards across our business operations.',
-    cy: '10.99%',
-    top: '5.5%',
-    height: '11%',
+    icon: Award,
   },
   {
     number: '02',
     title: 'Customer Satisfaction',
     description: 'Focus on building long-term customer relationships.',
-    cy: '26.04%',
-    top: '20.5%',
-    height: '11%',
+    icon: Users,
   },
   {
     number: '03',
     title: 'Innovation & Growth',
     description: 'Continuous improvement and forward-thinking solutions.',
-    cy: '41.26%',
-    top: '35.8%',
-    height: '11%',
+    icon: Lightbulb,
   },
   {
     number: '04',
     title: 'Experienced Team',
     description: 'Professional people working towards shared goals.',
-    cy: '57.38%',
-    top: '51.8%',
-    height: '11%',
+    icon: UserCheck,
   },
   {
     number: '05',
     title: 'Trusted Partnerships',
     description: 'Building reliable and lasting business relationships.',
-    cy: '73.45%',
-    top: '66.8%',
-    height: '13.3%',
-    highlighted: true,
+    icon: Handshake,
   },
   {
     number: '06',
     title: 'Professional Commitment',
     description: 'Delivering dependable service with responsibility.',
-    cy: '88.56%',
-    top: '83.0%',
-    height: '11%',
+    icon: ShieldCheck,
   },
 ];
 
 export function WhyChooseUs() {
   const sectionRef = useRef(null);
   const [inView, setInView] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
     const node = sectionRef.current;
@@ -93,12 +89,12 @@ export function WhyChooseUs() {
       id="why-choose-us"
       ref={sectionRef}
       aria-labelledby="why-choose-heading"
-      className={`wcu-showcase-section relative z-10 overflow-x-clip border-y border-[#e7e2d3] py-8 sm:py-10 lg:py-12 ${
+      className={`wcu-showcase-section relative z-10 scroll-mt-[5.25rem] overflow-x-clip border-y border-[#e7e2d3] py-8 sm:py-10 lg:py-12 ${
         inView ? 'wcu-in' : ''
       }`}
     >
       <div className="mx-auto w-full max-w-7xl px-6 lg:px-10">
-        {/* Accessible text equivalent */}
+        {/* Accessible heading & intro equivalent (visual left side stays untouched in image) */}
         <h2 id="why-choose-heading" className="sr-only">
           Why Choose Eagle Groups?
         </h2>
@@ -106,69 +102,88 @@ export function WhyChooseUs() {
           We combine expertise, innovation and a customer-first approach to deliver reliable,
           sustainable and long-term business solutions.
         </p>
-        <ol className="sr-only">
-          {REASONS.map((item) => (
-            <li key={item.number}>
-              {item.number} – {item.title}: {item.description}
-            </li>
-          ))}
-        </ol>
 
         <div className="wcu-showcase-frame mx-auto w-full max-w-[calc((100svh-7.5rem)*2)]">
-          {/* Cleaned Why Choose Us infographic with old wing emblem removed */}
-          <img
-            src="/images/why-choose-us-clean.jpg"
-            alt="Why Choose Eagle Groups? Quality Excellence, Customer Satisfaction, Innovation & Growth, Experienced Team, Trusted Partnerships, and Professional Commitment."
-            width={1774}
-            height={887}
-            loading="lazy"
-            className="block h-auto w-full select-none object-contain"
-          />
-
-          {/* Official Eagle Groups golden laurel crest in matching architectural perspective */}
-          <span className="wcu-crest-anchor" aria-hidden="true">
+          {/* LEFT SIDE — Kept 100% identical (building image, watermark, heading, gold curve & crest) */}
+          <div className="wcu-left-visual">
             <img
-              src="/eagle-crest.png"
-              alt=""
+              src="/images/why-choose-us-clean.jpg"
+              alt="Why Choose Eagle Groups? Quality Excellence, Customer Satisfaction, Innovation & Growth, Experienced Team, Trusted Partnerships, and Professional Commitment."
+              width={1774}
+              height={887}
               loading="lazy"
-              className="wcu-crest-img"
+              className="wcu-bg-img block select-none"
             />
-          </span>
 
-          {/* RIGHT-SIDE ANIMATIONS: Traveling vertical gold beam */}
-          <div className="wcu-runner-track" aria-hidden="true">
-            <span className="wcu-runner-beam" />
+            {/* Official Eagle Groups India golden laurel crest in matching architectural perspective */}
+            <span className="wcu-crest-anchor" aria-hidden="true">
+              <img
+                src="/images/eagle-groups-india-logo.png"
+                alt=""
+                loading="lazy"
+                className="wcu-crest-img"
+              />
+            </span>
           </div>
 
-          {/* RIGHT-SIDE ANIMATIONS: Cascading dot ripples, badge halos & hover bands */}
-          {REASONS.map((item, idx) => {
-            const stagger = `${0.8 + idx * 0.62}s`;
-            return (
-              <div key={item.number} className="contents">
-                <span
-                  aria-hidden="true"
-                  className="wcu-dot-ripple"
-                  style={{ top: item.cy, animationDelay: stagger }}
-                />
-                <span
-                  aria-hidden="true"
-                  className="wcu-badge-halo"
-                  style={{ top: item.cy, animationDelay: stagger }}
-                />
-                {!item.highlighted && (
-                  <div
-                    aria-hidden="true"
-                    className="wcu-row-hover"
-                    style={{ top: item.top, height: item.height }}
-                  />
-                )}
-              </div>
-            );
-          })}
+          {/* RIGHT SIDE — Seamless interactive 6-item timeline replacing the baked-in static right half */}
+          <div className="wcu-right-panel" aria-label="Six reasons to choose Eagle Groups">
+            {/* Continuous vertical gold timeline line */}
+            <div className="wcu-timeline-line" aria-hidden="true">
+              <span className="wcu-runner-beam" />
+            </div>
 
-          {/* Row 05 – Trusted Partnerships breathing gold sheen */}
-          <div className="wcu-row5-sheen-wrap" aria-hidden="true">
-            <span className="wcu-row5-sheen" />
+            <ol className="wcu-list">
+              {REASONS.map((item, idx) => {
+                const Icon = item.icon;
+                const isActive = activeIndex === idx;
+                const showDivider = idx < REASONS.length - 1 && !isActive && activeIndex !== idx + 1;
+
+                return (
+                  <li key={item.number} className="wcu-list-item">
+                    {/* Timeline dot positioned on the vertical gold line */}
+                    <span
+                      aria-hidden="true"
+                      className={`wcu-timeline-dot ${isActive ? 'is-active' : ''}`}
+                    >
+                      {isActive && <span className="wcu-dot-glow-ring" />}
+                    </span>
+
+                    {/* Interactive card button — hover, tap, or keyboard focus moves the highlight */}
+                    <button
+                      type="button"
+                      onMouseEnter={() => setActiveIndex(idx)}
+                      onFocus={() => setActiveIndex(idx)}
+                      onClick={() => setActiveIndex(idx)}
+                      aria-pressed={isActive}
+                      className={`wcu-item-card ${isActive ? 'is-active' : ''}`}
+                    >
+                      {/* Subtle sheen sweep shown only inside the active navy card */}
+                      <span className="wcu-active-sheen" aria-hidden="true" />
+
+                      <span className="wcu-icon-badge" aria-hidden="true">
+                        <Icon className="wcu-icon-svg" strokeWidth={1.75} />
+                      </span>
+
+                      <span className="wcu-number">{item.number}</span>
+
+                      <span className="wcu-vdivider" aria-hidden="true" />
+
+                      <span className="wcu-text">
+                        <span className="wcu-title">{item.title}</span>
+                        <span className="wcu-desc">{item.description}</span>
+                      </span>
+                    </button>
+
+                    {/* Subtle horizontal separator between inactive adjacent items */}
+                    <span
+                      aria-hidden="true"
+                      className={`wcu-row-sep ${showDivider ? 'is-visible' : ''}`}
+                    />
+                  </li>
+                );
+              })}
+            </ol>
           </div>
         </div>
       </div>

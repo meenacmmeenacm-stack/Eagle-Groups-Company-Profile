@@ -6,23 +6,26 @@ import {
   BookOpen,
   Calendar,
   ChevronRight,
+  Code2,
   Download,
+  ExternalLink,
   Eye,
   FileDown,
   FileText,
-  HardDrive,
   Info,
   RefreshCw,
 } from 'lucide-react';
 import { PageMeta } from '../components/PageMeta';
 import { PageTransition } from '../components/PageTransition';
 import { CompanyProfileViewerModal } from '../components/CompanyProfileViewerModal';
+import { HtmlBrochureViewerModal } from '../components/HtmlBrochureViewerModal';
 import { useSiteData } from '../context/SiteDataContext';
 import { siteContent } from '../data/siteContent';
+import { fetchHtmlBrochureAssets } from '../lib/htmlBrochureAssets';
 import { pdfjsLib } from '../lib/pdfThumbnail';
 import { supabase } from '../lib/supabase';
 import { gsap } from '../lib/gsap';
-import { formatDisplayDate, formatFileSize } from '../lib/uploadLimits';
+import { formatDisplayDate, getFileExtension, isHtmlFileName } from '../lib/uploadLimits';
 import './CompanyProfileDownloadPage.css';
 
 const COMPANY_LABELS = {
@@ -41,20 +44,24 @@ function makeFilename(title, ext = 'pdf') {
  * Displays the real uploaded cover thumbnail OR streams & renders page 1
  * of the actual PDF using PDF.js v6 with safe task cleanup.
  */
-function BrochureCover({ coverUrl, pdfUrl, title, className = '', onPageCount }) {
+function BrochureCover({ coverUrl, pdfUrl, htmlUrl, title, isHtml = false, className = '', onPageCount }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const onPageCountRef = useRef(onPageCount);
   onPageCountRef.current = onPageCount;
   const [visible, setVisible] = useState(false);
+  const [extractedCover, setExtractedCover] = useState('');
   const [state, setState] = useState(coverUrl ? 'image' : 'idle');
 
-  useEffect(() => {
-    setState(coverUrl ? 'image' : 'idle');
-  }, [coverUrl, pdfUrl]);
+  const sourceUrl = isHtml ? htmlUrl : pdfUrl;
 
   useEffect(() => {
-    if (coverUrl || !pdfUrl) return undefined;
+    setExtractedCover('');
+    setState(coverUrl ? 'image' : 'idle');
+  }, [coverUrl, sourceUrl]);
+
+  useEffect(() => {
+    if (coverUrl || !sourceUrl) return undefined;
     const node = wrapRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') {
       setVisible(true);
@@ -71,10 +78,36 @@ function BrochureCover({ coverUrl, pdfUrl, title, className = '', onPageCount })
     );
     obs.observe(node);
     return () => obs.disconnect();
-  }, [coverUrl, pdfUrl]);
+  }, [coverUrl, sourceUrl]);
+
+  // For HTML brochures without an uploaded cover image, safely extract page 1 cover
+  useEffect(() => {
+    if (coverUrl || !isHtml || !visible || !htmlUrl) return undefined;
+    let cancelled = false;
+    setState('loading');
+
+    fetchHtmlBrochureAssets(htmlUrl)
+      .then(({ coverUrl: firstPage, pageCount }) => {
+        if (cancelled) return;
+        if (pageCount > 0) onPageCountRef.current?.(pageCount);
+        if (firstPage) {
+          setExtractedCover(firstPage);
+          setState('image');
+        } else {
+          setState('fallback');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setState('fallback');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [coverUrl, isHtml, visible, htmlUrl]);
 
   useEffect(() => {
-    if (coverUrl || !visible || !pdfUrl) return undefined;
+    if (coverUrl || isHtml || !visible || !pdfUrl) return undefined;
     let cancelled = false;
     let loaded = null;
     setState('loading');
@@ -122,24 +155,26 @@ function BrochureCover({ coverUrl, pdfUrl, title, className = '', onPageCount })
         Promise.resolve(task.destroy()).catch(() => { });
       }
     };
-  }, [coverUrl, visible, pdfUrl]);
+  }, [coverUrl, isHtml, visible, pdfUrl]);
+
+  const activeCover = coverUrl || extractedCover;
 
   return (
     <div
       ref={wrapRef}
       className={`relative overflow-hidden bg-gradient-to-br from-navy-900 via-[#1a3560] to-navy-950 ${className}`}
     >
-      {state === 'image' && (
+      {state === 'image' && activeCover && (
         <img
-          src={coverUrl}
+          src={activeCover}
           alt={`${title} cover`}
           loading="lazy"
-          onError={() => setState('idle')}
+          onError={() => setState('fallback')}
           className="h-full w-full object-cover object-top"
         />
       )}
 
-      {!coverUrl && (
+      {!coverUrl && !isHtml && (
         <canvas
           ref={canvasRef}
           aria-label={`${title} first page`}
@@ -152,13 +187,17 @@ function BrochureCover({ coverUrl, pdfUrl, title, className = '', onPageCount })
         <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-slate-200 via-slate-100 to-slate-200" />
       )}
 
-      {(state === 'fallback' || (state === 'idle' && !coverUrl)) && (
+      {(state === 'fallback' || (state === 'idle' && !activeCover)) && (
         <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white">
           <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-gold-400/50 bg-gold-500/15 text-gold-300 shadow-lg">
-            <FileText className="h-8 w-8" aria-hidden="true" />
+            {isHtml ? (
+              <Code2 className="h-8 w-8" aria-hidden="true" />
+            ) : (
+              <FileText className="h-8 w-8" aria-hidden="true" />
+            )}
           </span>
           <span className="mt-3 text-[0.68rem] font-bold uppercase tracking-[0.2em] text-gold-300">
-            Corporate Brochure PDF
+            Corporate Brochure
           </span>
         </div>
       )}
@@ -169,6 +208,7 @@ function BrochureCover({ coverUrl, pdfUrl, title, className = '', onPageCount })
 export function CompanyProfileDownloadPage() {
   const { brochures, presentations, brochuresError, loading, refreshSiteData } = useSiteData();
   const [viewerDoc, setViewerDoc] = useState(null);
+  const [htmlViewerDoc, setHtmlViewerDoc] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [busyAction, setBusyAction] = useState('');
   const [detectedPages, setDetectedPages] = useState({});
@@ -201,26 +241,31 @@ export function CompanyProfileDownloadPage() {
         if (diff !== 0) return diff;
         return new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0);
       })
-      .map((b) => ({
-        key: `brochure-${b.id}`,
-        brochureId: b.id,
-        category: b.category || 'Corporate Brochure',
-        title: b.title,
-        companyLabel: COMPANY_LABELS[b.company_slug] || 'Eagle Groups',
-        description:
-          b.description?.trim() ||
-          `Official ${b.category || 'brochure'} published by Eagle Groups covering our capabilities, services, and group overview.`,
-        coverUrl: b.cover_image_url || '',
-        pdfUrl: b.public_url,
-        downloadUrl: b.public_url,
-        filename: makeFilename(b.title, 'pdf'),
-        fileSizeBytes: b.file_size_bytes || 0,
-        pageCount: Number(b.page_count) || 0,
-        updatedAt: b.updated_at || b.created_at,
-        fileType: 'PDF',
-        isPdfPreviewable: true,
-        raw: b,
-      }));
+      .map((b) => {
+        const isHtml = isHtmlFileName(b.file_path || b.original_file_name || b.public_url);
+        const ext = isHtml ? getFileExtension(b.original_file_name || b.file_path || 'html') || 'html' : 'pdf';
+        return {
+          key: `brochure-${b.id}`,
+          brochureId: b.id,
+          category: b.category || 'Corporate Brochure',
+          title: b.title,
+          companyLabel: COMPANY_LABELS[b.company_slug] || 'Eagle Groups',
+          description:
+            b.description?.trim() ||
+            `Official ${b.category || 'brochure'} published by Eagle Groups covering our capabilities, services, and group overview.`,
+          coverUrl: b.cover_image_url || '',
+          pdfUrl: isHtml ? '' : b.public_url,
+          downloadUrl: b.public_url,
+          filename: b.original_file_name || makeFilename(b.title, ext),
+          fileSizeBytes: b.file_size_bytes || 0,
+          pageCount: isHtml ? 0 : Number(b.page_count) || 0,
+          updatedAt: b.updated_at || b.created_at,
+          fileType: isHtml ? 'HTML' : 'PDF',
+          isHtml,
+          isPdfPreviewable: !isHtml,
+          raw: b,
+        };
+      });
 
     const decks = (presentations || [])
       .filter((p) => p.is_published !== false && p.is_public !== false && Boolean(p.public_url))
@@ -264,6 +309,10 @@ export function CompanyProfileDownloadPage() {
   const handlePreview = useCallback((item, buttonEl) => {
     triggerRef.current = buttonEl || null;
     setStatusMessage('');
+    if (item?.isHtml) {
+      setHtmlViewerDoc(item.raw);
+      return;
+    }
     if (!item?.isPdfPreviewable || !item?.pdfUrl) {
       setStatusMessage(
         `In-browser preview is not available for “${item?.title || 'this file'}”. Use Download to open the original ${item?.fileType || 'document'}.`
@@ -674,7 +723,7 @@ export function CompanyProfileDownloadPage() {
                     No Brochures Published Yet
                   </h2>
                   <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
-                    Once a PDF brochure is uploaded and published through the admin panel, it will
+                    Once a brochure is uploaded and published through the admin panel, it will
                     appear here automatically for preview and download.
                   </p>
                 </div>
@@ -718,7 +767,9 @@ export function CompanyProfileDownloadPage() {
                               <BrochureCover
                                 coverUrl={featuredDoc.coverUrl}
                                 pdfUrl={featuredDoc.pdfUrl}
+                                htmlUrl={featuredDoc.isHtml ? featuredDoc.downloadUrl : ''}
                                 title={featuredDoc.title}
+                                isHtml={Boolean(featuredDoc.isHtml)}
                                 className="h-full w-full"
                                 onPageCount={(count) =>
                                   setDetectedPages((prev) =>
@@ -760,28 +811,24 @@ export function CompanyProfileDownloadPage() {
                     </p>
 
                     {/* Metadata */}
-                    <dl className="mt-7 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-3">
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                        <dt className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-wide text-slate-500">
-                          <FileText className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" />
-                          Pages
-                        </dt>
-                        <dd className="mt-1 font-numeric text-sm font-bold text-navy-900">
-                          {featuredPages > 0 ? `${featuredPages} Pages` : featuredDoc.fileType}
-                        </dd>
-                      </div>
+                    <dl
+                      className={`mt-7 grid gap-3 ${
+                        featuredPages > 0 ? 'max-w-md grid-cols-2' : 'max-w-[220px] grid-cols-1'
+                      }`}
+                    >
+                      {featuredPages > 0 && (
+                        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                          <dt className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-wide text-slate-500">
+                            <FileText className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" />
+                            Pages
+                          </dt>
+                          <dd className="mt-1 font-numeric text-sm font-bold text-navy-900">
+                            {featuredPages} Pages
+                          </dd>
+                        </div>
+                      )}
 
                       <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                        <dt className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-wide text-slate-500">
-                          <HardDrive className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" />
-                          File Size
-                        </dt>
-                        <dd className="mt-1 font-numeric text-sm font-bold text-navy-900">
-                          {formatFileSize(featuredDoc.fileSizeBytes)}
-                        </dd>
-                      </div>
-
-                      <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:col-span-1">
                         <dt className="flex items-center gap-1.5 text-[0.68rem] font-semibold uppercase tracking-wide text-slate-500">
                           <Calendar className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" />
                           Updated
@@ -793,21 +840,33 @@ export function CompanyProfileDownloadPage() {
                     </dl>
 
                     {/* Primary Actions */}
-                    <div className="mt-8 flex flex-col gap-3.5 sm:flex-row">
+                    <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                       <button
                         type="button"
                         onClick={(e) => handlePreview(featuredDoc, e.currentTarget)}
-                        className="brochure-cta inline-flex items-center justify-center gap-2 rounded-full border-2 border-navy-900 bg-white px-7 py-3.5 text-sm font-bold text-navy-900 hover:-translate-y-0.5 hover:border-gold-500 hover:bg-gold-500/10 hover:shadow-lg hover:shadow-gold-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+                        className="brochure-cta inline-flex items-center justify-center gap-2 rounded-full border-2 border-navy-900 bg-white px-5 py-3 text-sm font-bold text-navy-900 hover:-translate-y-0.5 hover:border-gold-500 hover:bg-gold-500/10 hover:shadow-lg hover:shadow-gold-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
                       >
                         <Eye className="h-4 w-4 text-gold-700" aria-hidden="true" />
                         Preview Brochure
                       </button>
 
+                      {featuredDoc.isHtml && featuredDoc.downloadUrl && (
+                        <a
+                          href={featuredDoc.downloadUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="brochure-cta inline-flex items-center justify-center gap-2 rounded-full border-2 border-gold-500 bg-gold-500/10 px-5 py-3 text-sm font-bold text-navy-900 hover:-translate-y-0.5 hover:bg-gold-500 hover:text-navy-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+                        >
+                          <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                          Open Brochure
+                        </a>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => handleDownload(featuredDoc)}
                         disabled={busyAction === featuredDoc.key}
-                        className="brochure-cta inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#101e35] to-[#1d3a68] px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-navy-900/20 hover:-translate-y-0.5 hover:from-gold-500 hover:to-gold-400 hover:text-navy-950 hover:shadow-[0_14px_30px_-8px_rgba(208,172,81,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:cursor-wait disabled:opacity-60"
+                        className="brochure-cta inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#101e35] to-[#1d3a68] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-navy-900/20 hover:-translate-y-0.5 hover:from-gold-500 hover:to-gold-400 hover:text-navy-950 hover:shadow-[0_14px_30px_-8px_rgba(208,172,81,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:cursor-wait disabled:opacity-60"
                       >
                         <Download className="h-4 w-4" aria-hidden="true" />
                         {busyAction === featuredDoc.key ? 'Starting…' : 'Download Brochure'}
@@ -850,7 +909,9 @@ export function CompanyProfileDownloadPage() {
                             <BrochureCover
                               coverUrl={item.coverUrl}
                               pdfUrl={item.isPdfPreviewable ? item.pdfUrl : ''}
+                              htmlUrl={item.isHtml ? item.downloadUrl : ''}
                               title={item.title}
+                              isHtml={Boolean(item.isHtml)}
                               className="h-full w-full transition-transform duration-500 group-hover:scale-105"
                               onPageCount={(c) =>
                                 setDetectedPages((prev) =>
@@ -874,28 +935,57 @@ export function CompanyProfileDownloadPage() {
                               {item.description}
                             </p>
                             <p className="mt-4 font-numeric text-xs font-medium text-slate-500">
-                              {count > 0 ? `${count} pages · ` : `${item.fileType} · `}
-                              {formatFileSize(item.fileSizeBytes)} · {formatDisplayDate(item.updatedAt)}
+                              {count > 0 ? `${count} pages · ` : ''}
+                              {formatDisplayDate(item.updatedAt)}
                             </p>
 
-                            <div className="mt-auto grid grid-cols-2 gap-2.5 pt-5">
-                              <button
-                                type="button"
-                                onClick={(e) => handlePreview(item, e.currentTarget)}
-                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-navy-900/20 bg-white px-3 py-2.5 text-xs font-bold text-navy-900 transition-colors hover:border-gold-500 hover:bg-gold-500/10"
-                              >
-                                <Eye className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" /> Preview
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDownload(item)}
-                                disabled={busyAction === item.key}
-                                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-3 py-2.5 text-xs font-bold text-white transition-all hover:bg-gold-500 hover:text-navy-950 disabled:opacity-60"
-                              >
-                                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                                {busyAction === item.key ? 'Starting…' : 'Download'}
-                              </button>
-                            </div>
+                            {item.isHtml ? (
+                              <div className="mt-auto grid grid-cols-3 gap-2 pt-5">
+                                <button
+                                  type="button"
+                                  onClick={(e) => handlePreview(item, e.currentTarget)}
+                                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-navy-900/20 bg-white px-2 py-2.5 text-[11px] font-bold text-navy-900 transition-colors hover:border-gold-500 hover:bg-gold-500/10"
+                                >
+                                  <Eye className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" /> Preview
+                                </button>
+                                <a
+                                  href={item.downloadUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-gold-500/60 bg-gold-500/10 px-2 py-2.5 text-[11px] font-bold text-navy-900 transition-colors hover:bg-gold-500 hover:text-navy-950"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> Open
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownload(item)}
+                                  disabled={busyAction === item.key}
+                                  className="inline-flex items-center justify-center gap-1 rounded-xl bg-navy-900 px-2 py-2.5 text-[11px] font-bold text-white transition-all hover:bg-gold-500 hover:text-navy-950 disabled:opacity-60"
+                                >
+                                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                  {busyAction === item.key ? '…' : 'Save'}
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="mt-auto grid grid-cols-2 gap-2.5 pt-5">
+                                <button
+                                  type="button"
+                                  onClick={(e) => handlePreview(item, e.currentTarget)}
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-navy-900/20 bg-white px-3 py-2.5 text-xs font-bold text-navy-900 transition-colors hover:border-gold-500 hover:bg-gold-500/10"
+                                >
+                                  <Eye className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" /> Preview
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownload(item)}
+                                  disabled={busyAction === item.key}
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-3 py-2.5 text-xs font-bold text-white transition-all hover:bg-gold-500 hover:text-navy-950 disabled:opacity-60"
+                                >
+                                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                  {busyAction === item.key ? 'Starting…' : 'Download'}
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </article>
                       );
@@ -915,6 +1005,23 @@ export function CompanyProfileDownloadPage() {
                 brochureId: doc.id,
                 downloadUrl: doc.public_url,
                 filename: makeFilename(doc.title, 'pdf'),
+                title: doc.title,
+              })
+            }
+            returnFocusRef={triggerRef}
+          />
+
+          <HtmlBrochureViewerModal
+            documentItem={htmlViewerDoc}
+            onClose={() => setHtmlViewerDoc(null)}
+            onDownload={(doc) =>
+              handleDownload({
+                key: `brochure-${doc.id}`,
+                brochureId: doc.id,
+                downloadUrl: doc.public_url,
+                filename:
+                  doc.original_file_name ||
+                  makeFilename(doc.title, getFileExtension(doc.file_path || 'html') || 'html'),
                 title: doc.title,
               })
             }

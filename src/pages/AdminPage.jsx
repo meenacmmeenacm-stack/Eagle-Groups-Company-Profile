@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -14,6 +14,7 @@ import {
   FileDown,
   FileText,
   Globe,
+  Handshake,
   Home,
   Images,
   Inbox,
@@ -25,8 +26,8 @@ import {
   MessageSquareHeart,
   PanelLeftClose,
   PanelLeftOpen,
+  Phone,
   Presentation,
-  Settings,
   RectangleHorizontal,
   ShieldCheck,
   Users,
@@ -40,6 +41,9 @@ const AdminDashboardTab = lazy(() =>
 );
 const AdminCompaniesTab = lazy(() =>
   import('../components/admin/AdminCompaniesTab').then((m) => ({ default: m.AdminCompaniesTab }))
+);
+const AdminOurClientsTab = lazy(() =>
+  import('../components/admin/AdminOurClientsTab').then((m) => ({ default: m.AdminOurClientsTab }))
 );
 const AdminHomePageTab = lazy(() =>
   import('../components/admin/AdminHomePageTab').then((m) => ({ default: m.AdminHomePageTab }))
@@ -127,6 +131,13 @@ const NAV_ITEMS = [
     roles: ['super_admin', 'admin', 'content_manager'],
   },
   {
+    id: 'our-clients',
+    label: 'Our Clients',
+    description: 'Manage client logos, industries, business partners, and client testimonials.',
+    icon: Handshake,
+    roles: ['super_admin', 'admin', 'content_manager'],
+  },
+  {
     id: 'services',
     label: 'Services',
     description: 'Add, edit, publish, hide, reorder, and remove company services.',
@@ -190,10 +201,10 @@ const NAV_ITEMS = [
     roles: ['super_admin', 'admin', 'enquiry_manager'],
   },
   {
-    id: 'settings',
-    label: 'Settings',
-    description: 'Update contact details, social links, logo, and website preferences.',
-    icon: Settings,
+    id: 'contact',
+    label: 'Contact',
+    description: 'Update contact details, phone, email, address, social links, and logo.',
+    icon: Phone,
     roles: ['super_admin', 'admin'],
   },
 ];
@@ -210,6 +221,7 @@ const ADMIN_ROUTE_ALIASES = {
   seo: 'website-content',
   'home-page': 'website-content',
   'activity-logs': 'reports',
+  settings: 'contact',
 };
 
 function getAdminRouteTab(pathname) {
@@ -228,6 +240,8 @@ export function AdminPage() {
   const [session, setSession] = useState(null);
   const [adminRole, setAdminRole] = useState(null);
   const [authError, setAuthError] = useState('');
+  const currentUserIdRef = useRef(null);
+  const loggingOutRef = useRef(false);
 
   const [activeTab, setActiveTab] = useState(() => getAdminRouteTab(location.pathname));
   const [companyProfileTab, setCompanyProfileTab] = useState('companies');
@@ -237,6 +251,22 @@ export function AdminPage() {
       ? segment
       : 'home-page';
   });
+
+  // Keep active tab & nested Website Content sub-tab synced with direct URLs & browser history
+  useEffect(() => {
+    const segment = location.pathname.replace(/^\/admin\/?/, '').split('/')[0];
+    if (!segment) return;
+    setActiveTab(ADMIN_ROUTE_ALIASES[segment] || segment);
+    if (['banners', 'brochures', 'presentations', 'visiting-cards', 'seo', 'home-page'].includes(segment)) {
+      setWebsiteContentTab(segment);
+    } else if (['companies', 'about'].includes(segment)) {
+      setCompanyProfileTab(segment);
+    } else if (segment === 'feedback') {
+      setCustomersTab('feedback');
+    } else if (segment === 'activity-logs') {
+      setReportsTab('activity-logs');
+    }
+  }, [location.pathname]);
   const [customersTab, setCustomersTab] = useState('directory');
   const [reportsTab, setReportsTab] = useState('overview');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -326,24 +356,71 @@ export function AdminPage() {
     }
   }, []);
 
+  const clearAdminSessionState = useCallback(() => {
+    currentUserIdRef.current = null;
+    setSession(null);
+    setAdminRole(null);
+    setPageViews([]);
+    setCompanies([]);
+    setAboutContent(null);
+    setServices([]);
+    setEnquiries([]);
+    setFeedback([]);
+    setBrochures([]);
+    setPresentations([]);
+    setVisitingCards([]);
+    setMediaItems([]);
+    setBanners([]);
+    setSeoRows([]);
+    setAdminUsers([]);
+    setActivityLogs([]);
+  }, []);
+
+  const clearStoredAuthTokens = useCallback(() => {
+    const purgeStorage = (storage) => {
+      try {
+        const keys = [];
+        for (let i = 0; i < storage.length; i += 1) {
+          const key = storage.key(i);
+          if (
+            key &&
+            (key === 'eagle_admin_remember_email' ||
+              (key.startsWith('sb-') && key.includes('-auth-token')))
+          ) {
+            keys.push(key);
+          }
+        }
+        keys.forEach((key) => storage.removeItem(key));
+      } catch {
+        // Ignore storage access errors in restricted browsers
+      }
+    };
+    purgeStorage(window.localStorage);
+    purgeStorage(window.sessionStorage);
+  }, []);
+
   const verifyAdminSession = useCallback(
     async (candidateSession, isFreshLogin = false) => {
       if (!candidateSession || !supabase) {
-        setSession(null);
-        setAdminRole(null);
+        clearAdminSessionState();
         setAuthChecking(false);
         return false;
       }
       try {
         const { data: role, error } = await supabase.rpc('get_my_admin_role');
         if (error || !role || !ROLE_LABELS[role]) {
-          await supabase.auth.signOut();
-          setSession(null);
-          setAdminRole(null);
+          try {
+            await supabase.auth.signOut({ scope: 'local' });
+          } catch {
+            // ignore
+          }
+          clearStoredAuthTokens();
+          clearAdminSessionState();
           setAuthError('Access denied: this account is inactive or lacks an approved admin role.');
           return false;
         }
         setAuthError('');
+        currentUserIdRef.current = candidateSession.user?.id || null;
         setSession(candidateSession);
         setAdminRole(role);
         if (isFreshLogin) {
@@ -352,16 +429,20 @@ export function AdminPage() {
         await loadAdminData(role);
         return true;
       } catch {
-        await supabase.auth.signOut();
-        setSession(null);
-        setAdminRole(null);
+        try {
+          await supabase.auth.signOut({ scope: 'local' });
+        } catch {
+          // ignore
+        }
+        clearStoredAuthTokens();
+        clearAdminSessionState();
         setAuthError('Unable to verify administrator privileges.');
         return false;
       } finally {
         setAuthChecking(false);
       }
     },
-    [loadAdminData, logActivity]
+    [clearAdminSessionState, clearStoredAuthTokens, loadAdminData, logActivity]
   );
 
   useEffect(() => {
@@ -385,19 +466,29 @@ export function AdminPage() {
         setRecoveryMode(true);
         setAuthChecking(false);
       } else if (event === 'SIGNED_OUT') {
-        setSession(null);
-        setAdminRole(null);
-        setEnquiries([]);
-        setAdminUsers([]);
+        clearAdminSessionState();
       } else if (event === 'TOKEN_REFRESHED' && nextSession) {
-        setSession(nextSession);
+        if (loggingOutRef.current) return;
+        const nextUserId = nextSession.user?.id || null;
+        if (currentUserIdRef.current && nextUserId !== currentUserIdRef.current) {
+          // Another account became active in another tab — re-verify role & reload its data
+          verifyAdminSession(nextSession, false);
+        } else {
+          setSession(nextSession);
+        }
+      } else if (event === 'SIGNED_IN' && nextSession) {
+        if (loggingOutRef.current) return;
+        const nextUserId = nextSession.user?.id || null;
+        if (currentUserIdRef.current && nextUserId !== currentUserIdRef.current) {
+          verifyAdminSession(nextSession, false);
+        }
       }
     });
     return () => {
       mounted = false;
       subscription?.subscription?.unsubscribe();
     };
-  }, [verifyAdminSession]);
+  }, [clearAdminSessionState, verifyAdminSession]);
 
   useEffect(() => {
     if (!session || !adminRole || recoveryMode) return;
@@ -416,15 +507,40 @@ export function AdminPage() {
   }, [adminRole, location.pathname, navigate, recoveryMode, session]);
 
   const handleLogout = async () => {
-    if (supabase) {
-      await logActivity('Admin Logout', 'auth', session?.user?.id, 'Signed out');
-      await supabase.auth.signOut();
+    if (loggingOutRef.current) return;
+    loggingOutRef.current = true;
+    const prevUserId = session?.user?.id;
+    try {
+      if (supabase) {
+        try {
+          await Promise.race([
+            logActivity('Admin Logout', 'auth', prevUserId, 'Signed out'),
+            new Promise((resolve) => window.setTimeout(resolve, 1500)),
+          ]);
+        } catch {
+          // Never block logout if audit logging fails
+        }
+        try {
+          await supabase.auth.signOut({ scope: 'global' });
+        } catch {
+          try {
+            await supabase.auth.signOut({ scope: 'local' });
+          } catch {
+            // Fall back to explicit token cleanup below
+          }
+        }
+      }
+    } finally {
+      clearStoredAuthTokens();
+      clearAdminSessionState();
+      setAuthError('');
+      setActiveTab('dashboard');
+      setMobileMenuOpen(false);
+      navigate('/admin', { replace: true });
+      window.setTimeout(() => {
+        loggingOutRef.current = false;
+      }, 300);
     }
-    setSession(null);
-    setAdminRole(null);
-    setActiveTab('dashboard');
-    setMobileMenuOpen(false);
-    navigate('/admin', { replace: true });
   };
 
   // Generic helper to run mutation, refresh data, toast & log
@@ -472,8 +588,17 @@ export function AdminPage() {
           onLoginSuccess={async (s) => {
             const accepted = await verifyAdminSession(s, true);
             if (accepted) {
-              setActiveTab('dashboard');
-              navigate('/admin/dashboard', { replace: true });
+              const requestedSegment = location.pathname.replace(/^\/admin\/?/, '').split('/')[0];
+              if (requestedSegment && requestedSegment !== 'dashboard') {
+                setActiveTab(ADMIN_ROUTE_ALIASES[requestedSegment] || requestedSegment);
+                if (['banners', 'brochures', 'presentations', 'visiting-cards', 'seo', 'home-page'].includes(requestedSegment)) {
+                  setWebsiteContentTab(requestedSegment);
+                }
+                navigate(location.pathname, { replace: true });
+              } else {
+                setActiveTab('dashboard');
+                navigate('/admin/dashboard', { replace: true });
+              }
             }
             return accepted;
           }}
@@ -788,6 +913,13 @@ export function AdminPage() {
                   fields.name
                 )
               }
+            />
+          )}
+
+          {activeTab === 'our-clients' && (
+            <AdminOurClientsTab
+              showToast={showToast}
+              onLogActivity={logActivity}
             />
           )}
 
@@ -1317,7 +1449,7 @@ export function AdminPage() {
             />
           )}
 
-          {activeTab === 'settings' && (
+          {activeTab === 'contact' && (
             <AdminSettingsTab
               settings={settings}
               onSaveSettings={(fields) =>

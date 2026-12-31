@@ -197,7 +197,7 @@ export function CompanyServicePage({ companySlug }) {
                     className="mx-auto h-auto w-full object-contain"
                   />
                   <figcaption className="mt-2 text-center text-[0.7rem] font-medium text-ink-secondary">
-                    {servicePageLabels.officialLogoCaption}
+                    {`Official emblem — ${company.name}`}
                   </figcaption>
                 </figure>
               ) : (

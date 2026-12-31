@@ -14,7 +14,6 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { pdfjsLib } from '../../lib/pdfThumbnail';
-import { formatFileSize } from '../../lib/uploadLimits';
 
 export function PresentationPreviewModal({
   presentation,
@@ -72,7 +71,6 @@ export function PresentationPreviewModal({
     }
 
     let cancelled = false;
-    let loadedDoc = null;
     setLoading(true);
     setErrorMsg('');
     setPageNumber(1);
@@ -83,13 +81,18 @@ export function PresentationPreviewModal({
       withCredentials: false,
     });
 
+    const destroyTask = () => {
+      if (typeof loadingTask?.destroy === 'function') {
+        Promise.resolve(loadingTask.destroy()).catch(() => {});
+      }
+    };
+
     loadingTask.promise
       .then((doc) => {
         if (cancelled) {
-          doc.destroy();
+          destroyTask();
           return;
         }
-        loadedDoc = doc;
         setPdfDoc(doc);
         setNumPages(doc.numPages);
       })
@@ -113,11 +116,7 @@ export function PresentationPreviewModal({
           // Ignore cancellation errors
         }
       }
-      if (loadedDoc) {
-        loadedDoc.destroy();
-      } else {
-        loadingTask.destroy().catch(() => {});
-      }
+      destroyTask();
     };
   }, [presentation, pdfUrl, usePdfViewer]);
 
@@ -288,8 +287,7 @@ export function PresentationPreviewModal({
                     {presentation.title}
                   </h2>
                   <p className="truncate text-xs text-slate-300">
-                    {presentation.company_name} · {presentation.file_format} ·{' '}
-                    {formatFileSize(presentation.file_size_bytes)}
+                    {presentation.company_name} · {presentation.file_format}
                   </p>
                 </div>
               </div>

@@ -17,6 +17,7 @@ import { supabase, supabasePublishableKey, supabaseUrl } from '../../lib/supabas
 import { uploadFileToStorage } from '../../lib/resumableUpload';
 import { formatFileSize } from '../../lib/uploadLimits';
 import { ConfirmDialog } from './ConfirmDialog';
+import { AdminEscalationMatricesPanel } from './AdminEscalationMatricesPanel';
 
 const ESCALATION_SLUG = 'escalation-matrix';
 const STORAGE_FOLDER = 'brochures/escalation-matrix';
@@ -53,6 +54,7 @@ function sanitizeFilename(name = 'escalation-matrix.pdf') {
 }
 
 export function AdminEscalationTab({ showToast, logActivity, refreshSiteData }) {
+  const [subTab, setSubTab] = useState('matrices'); // 'matrices' | 'document'
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState('Eagle Groups — Escalation Matrix');
@@ -60,6 +62,7 @@ export function AdminEscalationTab({ showToast, logActivity, refreshSiteData }) 
   const [selectedFile, setSelectedFile] = useState(null);
   const [localPreviewUrl, setLocalPreviewUrl] = useState('');
   const [saving, setSaving] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
   const [statusMsg, setStatusMsg] = useState(null); // { type: 'success'|'error', text }
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -99,9 +102,8 @@ export function AdminEscalationTab({ showToast, logActivity, refreshSiteData }) 
     };
   }, []);
 
-  const handleFileChange = (e) => {
+  const applySelectedFile = (file) => {
     setStatusMsg(null);
-    const file = e.target.files?.[0];
     if (!file) return;
 
     const ext = getExt(file.name);
@@ -110,7 +112,7 @@ export function AdminEscalationTab({ showToast, logActivity, refreshSiteData }) 
         type: 'error',
         text: 'Unsupported file type. Please upload a PDF, DOC, DOCX, JPG, PNG, or WebP file.',
       });
-      e.target.value = '';
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
@@ -119,7 +121,7 @@ export function AdminEscalationTab({ showToast, logActivity, refreshSiteData }) 
         type: 'error',
         text: `File is ${formatFileSize(file.size)}. Maximum allowed size is 50 MB.`,
       });
-      e.target.value = '';
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
@@ -129,6 +131,17 @@ export function AdminEscalationTab({ showToast, logActivity, refreshSiteData }) 
     if (!title.trim()) {
       setTitle(file.name.replace(/\.[^.]+$/, ''));
     }
+  };
+
+  const handleFileChange = (e) => {
+    applySelectedFile(e.target.files?.[0]);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    applySelectedFile(e.dataTransfer?.files?.[0]);
   };
 
   const handleSave = async (e) => {
@@ -286,6 +299,31 @@ export function AdminEscalationTab({ showToast, logActivity, refreshSiteData }) 
 
   return (
     <div className="space-y-6">
+      {/* Sub-tab switcher: Multiple Escalation Matrices vs Existing Reference Document */}
+      <div className="inline-flex flex-wrap gap-2 rounded-2xl border border-line-subtle bg-white p-1.5 shadow-sm">
+        {[
+          { id: 'matrices', label: 'Escalation Matrices' },
+          { id: 'document', label: 'Reference Document (PDF)' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setSubTab(tab.id)}
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
+              subTab === tab.id
+                ? 'bg-navy-900 text-gold-300 shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-navy-900'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {subTab === 'matrices' ? (
+        <AdminEscalationMatricesPanel showToast={showToast} logActivity={logActivity} />
+      ) : (
+        <>
       <form
         onSubmit={handleSave}
         className="rounded-2xl border border-line-subtle bg-white p-6 shadow-sm sm:p-7"
@@ -359,12 +397,34 @@ export function AdminEscalationTab({ showToast, logActivity, refreshSiteData }) 
               />
             </div>
 
-            {/* File Upload / Replace */}
+            {/* File Upload / Replace — Drag & Drop + Browse File */}
             <div>
               <label className="block text-sm font-semibold text-navy-900">
                 {record ? 'Replace Document' : 'Upload Document'}
               </label>
-              <div className="mt-1.5 flex flex-col gap-3 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDragging(true);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDragging(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (e.currentTarget === e.target) setIsDragging(false);
+                }}
+                onDrop={handleDrop}
+                className={`mt-1.5 flex flex-col gap-3 rounded-xl border-2 border-dashed p-5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+                  isDragging
+                    ? 'border-gold-500 bg-gold-500/12'
+                    : 'border-slate-300 bg-slate-50/70 hover:border-gold-500/70'
+                }`}
+              >
                 <div className="flex items-start gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-navy-900 text-gold-400">
                     {activeKind === 'image' ? (
@@ -375,7 +435,9 @@ export function AdminEscalationTab({ showToast, logActivity, refreshSiteData }) 
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-navy-900">
-                      {activeName || 'No document uploaded yet'}
+                      {isDragging
+                        ? 'Drop your escalation file here'
+                        : activeName || 'Drag & drop your escalation file here'}
                     </p>
                     <p className="mt-0.5 text-xs text-ink-secondary">
                       {activeName
@@ -399,7 +461,7 @@ export function AdminEscalationTab({ showToast, logActivity, refreshSiteData }) 
                     className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-navy-900 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-gold-500 hover:text-navy-950"
                   >
                     {record ? <RefreshCw className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" />}
-                    {record ? 'Replace Document' : 'Upload Document'}
+                    {record ? 'Browse / Replace File' : 'Browse File'}
                   </label>
                 </div>
               </div>
@@ -542,6 +604,8 @@ export function AdminEscalationTab({ showToast, logActivity, refreshSiteData }) 
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(false)}
       />
+        </>
+      )}
     </div>
   );
 }

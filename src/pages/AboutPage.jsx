@@ -28,17 +28,11 @@ const valueIcons = {
   community: HandHeart,
 };
 
-const DEFAULT_LOGOS = {
-  'eagle-enterprises': '/eagle-enterprises-logo.jpg',
-  'eagle-global-facility-solution': '/eagle-crest.png',
-  'eagle-vision-tech': '/eagle-crest.png',
-};
-
 // Strictly verified figures already published across the Eagle Groups site
 const VERIFIED_STATS = [
   { id: 'established', icon: CalendarClock, target: 2018, start: 2000, suffix: '', label: 'Established', note: 'Wilson Garden, Bengaluru' },
   { id: 'companies', icon: Building2, target: 3, start: 0, suffix: '', label: 'Group Companies', note: 'Specialized Divisions' },
-  { id: 'branches', icon: MapPin, target: 4, start: 0, suffix: '', label: 'Branches', note: 'Active Operations' },
+  { id: 'branches', icon: MapPin, target: 3, start: 0, suffix: '', label: 'Branches', note: 'Active Operations' },
   { id: 'clients', icon: Users, target: 100, start: 0, suffix: '+', label: 'Clients Served', note: 'Across 8+ States' },
 ];
 
@@ -62,11 +56,11 @@ const COMPANY_JOURNEY = [
   },
   {
     id: 'presence',
-    badge: '4 Branches',
+    badge: '3 Branches',
     icon: MapPin,
     title: 'Multi-State Footprint',
     description:
-      'Grew to 4 branches supporting 100+ clients across 8+ states in industrial supplies, facility management, and IT solutions.',
+      'Grew to 3 branches supporting 100+ clients across 8+ states in industrial supplies, facility management, and IT solutions.',
   },
   {
     id: 'future',
@@ -108,7 +102,6 @@ export function AboutPage() {
   const statValRefs = useRef([]);
   const mvGridRef = useRef(null);
   const valuesGridRef = useRef(null);
-  const companiesGridRef = useRef(null);
   const timelineWrapRef = useRef(null);
   const timelineLineRef = useRef(null);
   const timelineItemsRef = useRef(null);
@@ -246,25 +239,6 @@ export function AboutPage() {
               ease: 'power2.out',
               scrollTrigger: {
                 trigger: valuesGridRef.current,
-                start: 'top 88%',
-                toggleActions: 'play none none reverse',
-              },
-            }
-          );
-        }
-
-        // 5. Group Companies staggered reveal
-        if (companiesGridRef.current) {
-          gsap.fromTo(
-            Array.from(companiesGridRef.current.children),
-            { y: 30 },
-            {
-              y: 0,
-              duration: 0.7,
-              stagger: 0.12,
-              ease: 'power2.out',
-              scrollTrigger: {
-                trigger: companiesGridRef.current,
                 start: 'top 88%',
                 toggleActions: 'play none none reverse',
               },
@@ -443,12 +417,12 @@ export function AboutPage() {
                   Discover Our Story
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </a>
-                <a
-                  href="#about-companies"
+                <Link
+                  to="/#companies"
                   className="about-cta-btn inline-flex items-center gap-2 rounded-full border border-gold-400/50 bg-white/5 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur hover:border-gold-300 hover:bg-white/10"
                 >
                   Our Group Companies
-                </a>
+                </Link>
               </div>
             </div>
           </div>
@@ -661,97 +635,6 @@ export function AboutPage() {
                     <h3 className="mt-4 font-display text-lg font-bold text-navy-900">{v.title}</h3>
                     <p className="mt-2 text-sm leading-relaxed text-slate-600">{v.description}</p>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* 5. OUR GROUP COMPANIES */}
-        <section id="about-companies" className="border-t border-slate-200 bg-[#f5f7fa] py-20 lg:py-28">
-          <div className="mx-auto max-w-7xl px-6 lg:px-10">
-            <div className="max-w-2xl">
-              <div className="mb-3 inline-flex items-center gap-3">
-                <span className="h-[2px] w-9 bg-gold-500" aria-hidden="true" />
-                <span className="text-xs font-bold uppercase tracking-[0.22em] text-gold-700">
-                  Three Specialized Divisions
-                </span>
-              </div>
-              <h2 className="font-display text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
-                Our Group Companies
-              </h2>
-            </div>
-
-            <div
-              ref={companiesGridRef}
-              className="mt-12 grid grid-cols-1 gap-7 md:grid-cols-3"
-            >
-              {companies.map((c, idx) => {
-                const href = c.externalUrl || c.route;
-                const isExt = Boolean(c.externalUrl);
-                const logoSrc = c.fullLogoSrc || DEFAULT_LOGOS[c.slug] || '/eagle-crest.png';
-
-                const inner = (
-                  <>
-                    <div className="about-img-frame relative aspect-[16/11] w-full overflow-hidden bg-slate-100">
-                      {c.cardImage && (
-                        <img
-                          src={c.cardImage}
-                          alt={c.cardImageAlt || c.name}
-                          loading="lazy"
-                          className="about-img-zoom h-full w-full object-cover"
-                        />
-                      )}
-                      <span className="absolute right-3 top-3 rounded-full bg-navy-900/85 px-2.5 py-1 font-numeric text-xs font-bold text-gold-300 backdrop-blur">
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                      <div className="absolute bottom-3 left-4 flex h-12 w-12 items-center justify-center rounded-xl border border-gold-400/60 bg-white p-1 shadow-md">
-                        <img
-                          src={logoSrc}
-                          alt={`${c.name} logo`}
-                          className="h-full w-full object-contain"
-                          loading="lazy"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-1 flex-col p-6">
-                      <p className="text-[0.68rem] font-bold uppercase tracking-[0.18em] text-gold-700">
-                        {c.heroTagline}
-                      </p>
-                      <h3 className="mt-1.5 font-display text-lg font-bold text-navy-900">
-                        {c.name}
-                      </h3>
-                      <p className="mt-2.5 flex-1 text-sm leading-relaxed text-slate-600">
-                        {c.oneLineDescription}
-                      </p>
-                      <span className="about-cta-btn mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-navy-900 group-hover:text-gold-700">
-                        {isExt ? 'Visit Official Website' : 'View Services'}
-                        <ArrowRight
-                          className="h-4 w-4 transition-transform group-hover:translate-x-1"
-                          aria-hidden="true"
-                        />
-                      </span>
-                    </div>
-                  </>
-                );
-
-                return isExt ? (
-                  <a
-                    key={c.slug}
-                    href={href}
-                    className="about-company-card group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-                  >
-                    {inner}
-                  </a>
-                ) : (
-                  <Link
-                    key={c.slug}
-                    to={href}
-                    className="about-company-card group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-                  >
-                    {inner}
-                  </Link>
                 );
               })}
             </div>

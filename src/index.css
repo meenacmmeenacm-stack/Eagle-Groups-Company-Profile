@@ -66,9 +66,54 @@
 }
 
 /* Smooth reduced-motion fallback for CSS scroll behavior */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+/* Global bidirectional scroll-reveal across the Home Page, all public pages & footer
+   (clears transform & avoids persistent stacking context once revealed) */
+.global-scroll-section {
+  transform: translate3d(0, 28px, 0);
+  opacity: 0;
+  transition:
+    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.global-scroll-section.is-revealed {
+  transform: none;
+  opacity: 1;
+}
+
+/* Staggered scroll-reveal for cards / articles on sub-pages */
+.global-scroll-item {
+  transform: translate3d(0, 22px, 0);
+  opacity: 0;
+  transition:
+    transform 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--gs-delay, 0ms);
+}
+
+.global-scroll-item.is-revealed {
+  transform: none;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .global-scroll-section,
+  .global-scroll-item {
+    transform: none !important;
+    opacity: 1 !important;
+    transition: none !important;
   }
 }
 

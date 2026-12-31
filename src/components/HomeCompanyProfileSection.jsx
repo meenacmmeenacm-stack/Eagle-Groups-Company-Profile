@@ -9,7 +9,6 @@ import {
   Download,
   Eye,
   FileText,
-  HardDrive,
   RefreshCw,
   Sparkles,
   Target,
@@ -18,7 +17,8 @@ import { useSiteData } from '../context/SiteDataContext';
 import { siteContent } from '../data/siteContent';
 import { supabase } from '../lib/supabase';
 import { gsap } from '../lib/gsap';
-import { formatDisplayDate, formatFileSize } from '../lib/uploadLimits';
+import { formatDisplayDate, getFileExtension, isHtmlFileName } from '../lib/uploadLimits';
+import { fetchHtmlBrochureAssets } from '../lib/htmlBrochureAssets';
 
 const CompanyProfileViewerModal = lazy(() =>
   import('./CompanyProfileViewerModal').then((m) => ({
@@ -26,28 +26,39 @@ const CompanyProfileViewerModal = lazy(() =>
   }))
 );
 
+const HtmlBrochureViewerModal = lazy(() =>
+  import('./HtmlBrochureViewerModal').then((m) => ({
+    default: m.HtmlBrochureViewerModal,
+  }))
+);
+
 function makeReadableFilename(doc) {
+  if (doc?.original_file_name) return doc.original_file_name;
+  const isHtml = isHtmlFileName(doc?.file_path || doc?.original_file_name || doc?.public_url);
+  const ext = isHtml ? getFileExtension(doc?.file_path || 'html') || 'html' : 'pdf';
   const base = (doc?.title || 'Eagle-Groups-Company-Profile')
     .replace(/[^a-z0-9]+/gi, '-')
     .replace(/^-+|-+$/g, '');
-  return `${base || 'Eagle-Groups-Company-Profile'}.pdf`;
+  return `${base || 'Eagle-Groups-Company-Profile'}.${ext}`;
 }
 
 /**
- * Renders either the stored cover thumbnail OR lazily renders page 1 of the PDF
- * using PDF.js. Also reports back the detected page count when missing in DB.
+ * Renders either the stored cover thumbnail, page 1 extracted safely from an
+ * HTML flipbook brochure, OR lazily renders page 1 of a PDF using PDF.js.
  */
-function PdfCoverMedia({ coverUrl, pdfUrl, title, className = '', onPageCount }) {
+function PdfCoverMedia({ coverUrl, pdfUrl, title, isHtml = false, className = '', onPageCount }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const onPageCountRef = useRef(onPageCount);
   onPageCountRef.current = onPageCount;
   const [visible, setVisible] = useState(false);
+  const [extractedCover, setExtractedCover] = useState('');
   const [state, setState] = useState(coverUrl ? 'image' : 'idle');
 
   useEffect(() => {
+    setExtractedCover('');
     setState(coverUrl ? 'image' : 'idle');
-  }, [coverUrl, pdfUrl]);
+  }, [coverUrl, pdfUrl, isHtml]);
 
   useEffect(() => {
     if (coverUrl || !pdfUrl) return undefined;
@@ -69,8 +80,34 @@ function PdfCoverMedia({ coverUrl, pdfUrl, title, className = '', onPageCount })
     return () => observer.disconnect();
   }, [coverUrl, pdfUrl]);
 
+  // Safely extract first page cover image from HTML flipbook brochures (zero script execution)
   useEffect(() => {
-    if (coverUrl || !visible || !pdfUrl) return undefined;
+    if (coverUrl || !isHtml || !visible || !pdfUrl) return undefined;
+    let cancelled = false;
+    setState('loading');
+
+    fetchHtmlBrochureAssets(pdfUrl)
+      .then(({ coverUrl: firstPage, pageCount }) => {
+        if (cancelled) return;
+        if (pageCount > 0) onPageCountRef.current?.(pageCount);
+        if (firstPage) {
+          setExtractedCover(firstPage);
+          setState('image');
+        } else {
+          setState('fallback');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setState('fallback');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [coverUrl, isHtml, visible, pdfUrl]);
+
+  useEffect(() => {
+    if (coverUrl || isHtml || !visible || !pdfUrl) return undefined;
     let cancelled = false;
     let loaded = null;
     let task = null;
@@ -124,24 +161,26 @@ function PdfCoverMedia({ coverUrl, pdfUrl, title, className = '', onPageCount })
         Promise.resolve(task.destroy()).catch(() => {});
       }
     };
-  }, [coverUrl, visible, pdfUrl]);
+  }, [coverUrl, isHtml, visible, pdfUrl]);
+
+  const activeCover = coverUrl || extractedCover;
 
   return (
     <div
       ref={wrapRef}
       className={`relative overflow-hidden bg-gradient-to-br from-navy-900 via-[#1b3662] to-navy-950 ${className}`}
     >
-      {state === 'image' && (
+      {state === 'image' && activeCover && (
         <img
-          src={coverUrl}
+          src={activeCover}
           alt={`${title} cover`}
           loading="lazy"
-          onError={() => setState('idle')}
+          onError={() => setState('fallback')}
           className="h-full w-full object-cover object-top"
         />
       )}
 
-      {!coverUrl && (
+      {!coverUrl && !isHtml && (
         <canvas
           ref={canvasRef}
           aria-label={`${title} first page`}
@@ -154,13 +193,13 @@ function PdfCoverMedia({ coverUrl, pdfUrl, title, className = '', onPageCount })
         <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-slate-200 via-slate-100 to-slate-200" />
       )}
 
-      {(state === 'fallback' || (state === 'idle' && !coverUrl)) && (
+      {(state === 'fallback' || (state === 'idle' && !activeCover)) && (
         <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white">
           <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-gold-400/50 bg-gold-500/15 text-gold-300 shadow-lg">
             <FileText className="h-8 w-8" aria-hidden="true" />
           </span>
           <span className="mt-3 text-[0.68rem] font-bold uppercase tracking-[0.2em] text-gold-300">
-            Company Profile PDF
+            Company Profile
           </span>
         </div>
       )}
@@ -171,6 +210,7 @@ function PdfCoverMedia({ coverUrl, pdfUrl, title, className = '', onPageCount })
 export function HomeCompanyProfileSection() {
   const { brochures, brochuresError, loading, refreshSiteData } = useSiteData();
   const [viewerDoc, setViewerDoc] = useState(null);
+  const [htmlViewerDoc, setHtmlViewerDoc] = useState(null);
   const [busyDownloadId, setBusyDownloadId] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [detectedPageCounts, setDetectedPageCounts] = useState({});
@@ -216,6 +256,10 @@ export function HomeCompanyProfileSection() {
   const handlePreview = useCallback((doc, buttonEl) => {
     triggerRef.current = buttonEl || null;
     setStatusMessage('');
+    if (isHtmlFileName(doc?.file_path || doc?.original_file_name || doc?.public_url)) {
+      setHtmlViewerDoc(doc);
+      return;
+    }
     setViewerDoc(doc);
   }, []);
 
@@ -470,10 +514,12 @@ export function HomeCompanyProfileSection() {
     return null;
   }
 
-  const featuredPageCount =
-    featuredDoc?.page_count > 0
-      ? featuredDoc.page_count
-      : detectedPageCounts[featuredDoc?.id] || 0;
+  const featuredIsHtml = Boolean(
+    featuredDoc &&
+      isHtmlFileName(
+        featuredDoc.file_path || featuredDoc.original_file_name || featuredDoc.public_url
+      )
+  );
 
   return (
     <section
@@ -602,6 +648,7 @@ export function HomeCompanyProfileSection() {
                         coverUrl={featuredDoc.cover_image_url}
                         pdfUrl={featuredDoc.public_url}
                         title={featuredDoc.title}
+                        isHtml={featuredIsHtml}
                         className="h-full w-full"
                         onPageCount={(count) =>
                           setDetectedPageCounts((prev) =>
@@ -625,16 +672,18 @@ export function HomeCompanyProfileSection() {
 
               {/* Compact brochure metadata strip under cover */}
               <div className="mt-7 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-full border border-slate-200 bg-white/95 px-5 py-2 text-xs text-slate-600 shadow-sm backdrop-blur-md">
-                <span className="inline-flex items-center gap-1.5 font-numeric font-semibold text-navy-900">
-                  <BookOpen className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" />
-                  {featuredPageCount > 0 ? `${featuredPageCount} Pages` : 'PDF Profile'}
-                </span>
-                <span className="text-slate-300" aria-hidden="true">•</span>
-                <span className="inline-flex items-center gap-1.5 font-numeric">
-                  <HardDrive className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" />
-                  {formatFileSize(featuredDoc.file_size_bytes)}
-                </span>
-                <span className="text-slate-300" aria-hidden="true">•</span>
+                {(featuredDoc?.page_count > 0 || detectedPageCounts[featuredDoc?.id] > 0) && (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 font-numeric font-semibold text-navy-900">
+                      <BookOpen className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" />
+                      {(featuredDoc?.page_count > 0
+                        ? featuredDoc.page_count
+                        : detectedPageCounts[featuredDoc?.id])}{' '}
+                      Pages
+                    </span>
+                    <span className="text-slate-300" aria-hidden="true">•</span>
+                  </>
+                )}
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar className="h-3.5 w-3.5 text-gold-700" aria-hidden="true" />
                   {formatDisplayDate(featuredDoc.updated_at || featuredDoc.created_at)}
@@ -798,6 +847,7 @@ export function HomeCompanyProfileSection() {
                         coverUrl={doc.cover_image_url}
                         pdfUrl={doc.public_url}
                         title={doc.title}
+                        isHtml={isHtmlFileName(doc.file_path || doc.original_file_name || doc.public_url)}
                         className="h-full w-full transition-transform duration-500 group-hover:scale-105"
                         onPageCount={(c) =>
                           setDetectedPageCounts((prev) =>
@@ -821,7 +871,6 @@ export function HomeCompanyProfileSection() {
                       )}
                       <p className="mt-3 font-numeric text-xs font-medium text-slate-500">
                         {count > 0 ? `${count} pages · ` : ''}
-                        {formatFileSize(doc.file_size_bytes)} ·{' '}
                         {formatDisplayDate(doc.updated_at || doc.created_at)}
                       </p>
 
@@ -857,6 +906,17 @@ export function HomeCompanyProfileSection() {
           <CompanyProfileViewerModal
             documentItem={viewerDoc}
             onClose={() => setViewerDoc(null)}
+            onDownload={handleDownload}
+            returnFocusRef={triggerRef}
+          />
+        </Suspense>
+      )}
+
+      {htmlViewerDoc && (
+        <Suspense fallback={null}>
+          <HtmlBrochureViewerModal
+            documentItem={htmlViewerDoc}
+            onClose={() => setHtmlViewerDoc(null)}
             onDownload={handleDownload}
             returnFocusRef={triggerRef}
           />

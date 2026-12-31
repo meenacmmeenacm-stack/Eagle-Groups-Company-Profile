@@ -101,6 +101,16 @@ export function AdminLogin({
 
     setSubmitting(true);
     try {
+      // Ensure no lingering stale local session interferes when switching admin accounts
+      try {
+        const { data: existing } = await supabase.auth.getSession();
+        if (existing?.session) {
+          await supabase.auth.signOut({ scope: 'local' });
+        }
+      } catch {
+        // Proceed with sign-in attempt
+      }
+
       const { data, error: signInError } = await supabase.auth.signInWithPassword({
         email: trimmed,
         password,
@@ -289,8 +299,9 @@ export function AdminLogin({
                 </label>
                 <input
                   id="admin-email"
+                  name="admin-email"
                   type="email"
-                  autoComplete="username"
+                  autoComplete="off"
                   required
                   value={email}
                   onChange={(e) => {
@@ -318,8 +329,9 @@ export function AdminLogin({
                 <div className="relative">
                   <input
                     id="admin-password"
+                    name="admin-password"
                     type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
+                    autoComplete="new-password"
                     required
                     value={password}
                     onChange={(e) => {

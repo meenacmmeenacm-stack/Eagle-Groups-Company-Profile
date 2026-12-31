@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronDown, LayoutDashboard, Menu, X } from 'lucide-react';
+import { Box, Building2, ChevronDown, FileText, Handshake, LayoutDashboard, Menu, MessageSquareHeart, Presentation, X } from 'lucide-react';
 import { siteContent } from '../data/siteContent';
 import { useSiteData } from '../context/SiteDataContext';
 import { gsap, ScrollTrigger } from '../lib/gsap';
@@ -15,8 +15,12 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [aboutMenuOpen, setAboutMenuOpen] = useState(false);
   const [companiesMenuOpen, setCompaniesMenuOpen] = useState(false);
+  const [brochureMenuOpen, setBrochureMenuOpen] = useState(false);
+  const [whyChooseMenuOpen, setWhyChooseMenuOpen] = useState(false);
   const aboutDropdownRef = useRef(null);
   const dropdownRef = useRef(null);
+  const brochureDropdownRef = useRef(null);
+  const whyChooseDropdownRef = useRef(null);
   const progressBarRef = useRef(null);
   const shouldReduceMotion = useReducedMotion();
 
@@ -50,7 +54,7 @@ export function Navbar() {
     if (!isHome) return undefined;
     let triggers = [];
     const timer = window.setTimeout(() => {
-      const ids = ['home', 'about', 'why-choose-us', 'companies', 'contact'];
+      const ids = ['home', 'about', 'why-choose-us', 'companies', 'feedback', 'contact'];
       triggers = ids
         .map((id) => {
           const el = document.getElementById(id);
@@ -83,6 +87,8 @@ export function Navbar() {
     setMobileOpen(false);
     setAboutMenuOpen(false);
     setCompaniesMenuOpen(false);
+    setBrochureMenuOpen(false);
+    setWhyChooseMenuOpen(false);
   }, [pathname, hash]);
 
   useEffect(() => {
@@ -93,12 +99,20 @@ export function Navbar() {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setCompaniesMenuOpen(false);
       }
+      if (brochureDropdownRef.current && !brochureDropdownRef.current.contains(event.target)) {
+        setBrochureMenuOpen(false);
+      }
+      if (whyChooseDropdownRef.current && !whyChooseDropdownRef.current.contains(event.target)) {
+        setWhyChooseMenuOpen(false);
+      }
     };
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         setMobileOpen(false);
         setAboutMenuOpen(false);
         setCompaniesMenuOpen(false);
+        setBrochureMenuOpen(false);
+        setWhyChooseMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -195,16 +209,41 @@ export function Navbar() {
                         to="/about/industries-we-serve"
                         role="menuitem"
                         onClick={() => setAboutMenuOpen(false)}
-                        className={`block rounded-lg px-4 py-3 transition-colors hover:bg-slate-50 hover:text-gold-700 ${
+                        className={`flex items-start gap-3 rounded-lg px-3.5 py-3 transition-colors hover:bg-slate-50 hover:text-gold-700 ${
                           pathname === '/about/industries-we-serve'
                             ? 'bg-slate-50 text-gold-700'
                             : 'text-navy-900'
                         }`}
                       >
-                        <p className="font-display text-sm font-semibold">Industries We Serve</p>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          Explore the industries and business sectors served by Eagle Groups.
-                        </p>
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold-500/25 bg-gold-500/10 text-gold-700">
+                          <Building2 className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <p className="font-display text-sm font-semibold">Industries We Serve</p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                            Explore the industries and business sectors served by Eagle Groups.
+                          </p>
+                        </span>
+                      </Link>
+                      <Link
+                        to="/about/our-clients"
+                        role="menuitem"
+                        onClick={() => setAboutMenuOpen(false)}
+                        className={`mt-1 flex items-start gap-3 rounded-lg px-3.5 py-3 transition-colors hover:bg-slate-50 hover:text-gold-700 ${
+                          pathname === '/about/our-clients'
+                            ? 'bg-slate-50 text-gold-700'
+                            : 'text-navy-900'
+                        }`}
+                      >
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold-500/25 bg-gold-500/10 text-gold-700">
+                          <Handshake className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <p className="font-display text-sm font-semibold">Our Clients</p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                            Discover the companies and business partners who trust Eagle Groups India.
+                          </p>
+                        </span>
                       </Link>
                     </div>
                   </motion.div>
@@ -280,29 +319,176 @@ export function Navbar() {
               </AnimatePresence>
             </li>
 
-            <li>
-              <Link
-                to="/company-profile-download"
-                className={navLinkClass(pathname === '/company-profile-download' || pathname === '/brochures')}
+            {/* Brochure Dropdown (Company Brochure & 3D Company Profile) */}
+            <li
+              ref={brochureDropdownRef}
+              className="relative"
+              onMouseEnter={() => setBrochureMenuOpen(true)}
+              onMouseLeave={() => setBrochureMenuOpen(false)}
+            >
+              <button
+                type="button"
+                onClick={() => setBrochureMenuOpen((prev) => !prev)}
+                aria-haspopup="menu"
+                aria-expanded={brochureMenuOpen}
+                className={`${navLinkClass(
+                  pathname === '/company-profile-download' ||
+                    pathname === '/brochures' ||
+                    pathname === '/3d-company-profile' ||
+                    pathname === '/company-presentations'
+                )} inline-flex cursor-pointer items-center gap-1`}
               >
-                Brochure
-              </Link>
+                <span>Brochure</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                    brochureMenuOpen ? 'rotate-180 text-gold-400' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <AnimatePresence>
+                {brochureMenuOpen && (
+                  <motion.div
+                    role="menu"
+                    initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                    transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
+                    className="absolute left-0 top-full w-80 pt-3"
+                  >
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-navy-900/10">
+                      <Link
+                        to="/company-profile-download"
+                        role="menuitem"
+                        onClick={() => setBrochureMenuOpen(false)}
+                        className={`flex items-start gap-3 rounded-lg px-3.5 py-3 transition-colors hover:bg-slate-50 hover:text-gold-700 ${
+                          pathname === '/company-profile-download' || pathname === '/brochures'
+                            ? 'bg-slate-50 text-gold-700'
+                            : 'text-navy-900'
+                        }`}
+                      >
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold-500/25 bg-gold-500/10 text-gold-700">
+                          <FileText className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <p className="font-display text-sm font-semibold">Company Brochure</p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                            View and download the official Eagle Groups company brochure.
+                          </p>
+                        </span>
+                      </Link>
+                      <Link
+                        to="/3d-company-profile"
+                        role="menuitem"
+                        onClick={() => setBrochureMenuOpen(false)}
+                        className={`mt-1 flex items-start gap-3 rounded-lg px-3.5 py-3 transition-colors hover:bg-slate-50 hover:text-gold-700 ${
+                          pathname === '/3d-company-profile'
+                            ? 'bg-slate-50 text-gold-700'
+                            : 'text-navy-900'
+                        }`}
+                      >
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold-500/25 bg-gold-500/10 text-gold-700">
+                          <Box className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <p className="font-display text-sm font-semibold">3D Company Profile</p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                            Explore the interactive 3D Eagle Groups company profile presentation.
+                          </p>
+                        </span>
+                      </Link>
+                      <Link
+                        to="/company-presentations"
+                        role="menuitem"
+                        onClick={() => setBrochureMenuOpen(false)}
+                        className={`mt-1 flex items-start gap-3 rounded-lg px-3.5 py-3 transition-colors hover:bg-slate-50 hover:text-gold-700 ${
+                          pathname === '/company-presentations'
+                            ? 'bg-slate-50 text-gold-700'
+                            : 'text-navy-900'
+                        }`}
+                      >
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold-500/25 bg-gold-500/10 text-gold-700">
+                          <Presentation className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <p className="font-display text-sm font-semibold">Company Presentations</p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                            View and download Eagle Groups corporate presentations.
+                          </p>
+                        </span>
+                      </Link>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </li>
-            <li>
-              <Link
-                to="/3d-company-profile"
-                className={navLinkClass(pathname === '/3d-company-profile')}
-              >
-                3D Company Profile
-              </Link>
-            </li>
-            <li>
+            {/* Why Choose Us Dropdown (Feedback) */}
+            <li
+              ref={whyChooseDropdownRef}
+              className="relative"
+              onMouseEnter={() => setWhyChooseMenuOpen(true)}
+              onMouseLeave={() => setWhyChooseMenuOpen(false)}
+              onFocus={() => setWhyChooseMenuOpen(true)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  setWhyChooseMenuOpen(false);
+                }
+              }}
+            >
               <Link
                 to="/#why-choose-us"
-                className={navLinkClass(isHome && activeSection === 'why-choose-us')}
+                onClick={() => setWhyChooseMenuOpen(false)}
+                aria-haspopup="menu"
+                aria-expanded={whyChooseMenuOpen}
+                className={`${navLinkClass(
+                  pathname === '/feedback' || (isHome && activeSection === 'why-choose-us')
+                )} inline-flex items-center gap-1`}
               >
-                Why Choose Us
+                <span>Why Choose Us</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                    whyChooseMenuOpen ? 'rotate-180 text-gold-400' : ''
+                  }`}
+                  aria-hidden="true"
+                />
               </Link>
+
+              <AnimatePresence>
+                {whyChooseMenuOpen && (
+                  <motion.div
+                    role="menu"
+                    initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                    transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
+                    className="absolute left-0 top-full w-80 pt-3"
+                  >
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-xl shadow-navy-900/10">
+                      <Link
+                        to="/feedback"
+                        role="menuitem"
+                        onClick={() => setWhyChooseMenuOpen(false)}
+                        className={`flex items-start gap-3 rounded-lg px-3.5 py-3 transition-colors hover:bg-slate-50 hover:text-gold-700 ${
+                          pathname === '/feedback'
+                            ? 'bg-slate-50 text-gold-700'
+                            : 'text-navy-900'
+                        }`}
+                      >
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gold-500/25 bg-gold-500/10 text-gold-700">
+                          <MessageSquareHeart className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <p className="font-display text-sm font-semibold">Feedback</p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                            Share your experience and read approved client testimonials.
+                          </p>
+                        </span>
+                      </Link>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </li>
             <li>
               <Link
@@ -313,7 +499,10 @@ export function Navbar() {
               </Link>
             </li>
             <li>
-              <Link to="/feedback" className={navLinkClass(pathname === '/feedback')}>
+              <Link
+                to="/#feedback"
+                className={navLinkClass(isHome && activeSection === 'feedback')}
+              >
                 Feedback
               </Link>
             </li>
@@ -377,26 +566,122 @@ export function Navbar() {
                         : 'text-slate-600 hover:text-gold-700'
                     }`}
                   >
-                    <span className="block font-medium">Industries We Serve</span>
-                    <span className="mt-0.5 block text-xs text-slate-500">
+                    <span className="flex items-center gap-2 font-medium">
+                      <Building2 className="h-3.5 w-3.5 text-gold-600" aria-hidden="true" />
+                      Industries We Serve
+                    </span>
+                    <span className="mt-0.5 block pl-5 text-xs text-slate-500">
                       Explore the industries and business sectors served by Eagle Groups.
+                    </span>
+                  </Link>
+                  <Link
+                    to="/about/our-clients"
+                    className={`border-l-2 border-gold-500/40 py-2 pl-4 text-sm ${
+                      pathname === '/about/our-clients'
+                        ? 'font-semibold text-gold-700'
+                        : 'text-slate-600 hover:text-gold-700'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      <Handshake className="h-3.5 w-3.5 text-gold-600" aria-hidden="true" />
+                      Our Clients
+                    </span>
+                    <span className="mt-0.5 block pl-5 text-xs text-slate-500">
+                      Discover the companies and business partners who trust Eagle Groups India.
                     </span>
                   </Link>
                 </div>
                 <Link to="/#companies" className="py-3.5 text-base font-medium text-navy-900">Our Companies</Link>
-                <Link
-                  to="/company-profile-download"
-                  className={`py-3.5 text-base font-medium ${pathname === '/company-profile-download' || pathname === '/brochures' ? 'text-gold-700' : 'text-navy-900'}`}
-                >
-                  Brochure
-                </Link>
-                <Link
-                  to="/3d-company-profile"
-                  className={`py-3.5 text-base font-medium ${pathname === '/3d-company-profile' ? 'text-gold-700' : 'text-navy-900'}`}
-                >
-                  3D Company Profile
-                </Link>
-                <Link to="/#why-choose-us" className="py-3.5 text-base font-medium text-navy-900">Why Choose Us</Link>
+                <div className="flex flex-col py-1">
+                  <span
+                    className={`py-2.5 text-base font-medium ${
+                      pathname === '/company-profile-download' ||
+                      pathname === '/brochures' ||
+                      pathname === '/3d-company-profile' ||
+                      pathname === '/company-presentations'
+                        ? 'text-gold-700'
+                        : 'text-navy-900'
+                    }`}
+                  >
+                    Brochure
+                  </span>
+                  <Link
+                    to="/company-profile-download"
+                    className={`border-l-2 border-gold-500/40 py-2 pl-4 text-sm ${
+                      pathname === '/company-profile-download' || pathname === '/brochures'
+                        ? 'font-semibold text-gold-700'
+                        : 'text-slate-600 hover:text-gold-700'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      <FileText className="h-3.5 w-3.5 text-gold-600" aria-hidden="true" />
+                      Company Brochure
+                    </span>
+                    <span className="mt-0.5 block pl-5 text-xs text-slate-500">
+                      View and download the official Eagle Groups company brochure.
+                    </span>
+                  </Link>
+                  <Link
+                    to="/3d-company-profile"
+                    className={`border-l-2 border-gold-500/40 py-2 pl-4 text-sm ${
+                      pathname === '/3d-company-profile'
+                        ? 'font-semibold text-gold-700'
+                        : 'text-slate-600 hover:text-gold-700'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      <Box className="h-3.5 w-3.5 text-gold-600" aria-hidden="true" />
+                      3D Company Profile
+                    </span>
+                    <span className="mt-0.5 block pl-5 text-xs text-slate-500">
+                      Explore the interactive 3D Eagle Groups company profile presentation.
+                    </span>
+                  </Link>
+                  <Link
+                    to="/company-presentations"
+                    className={`border-l-2 border-gold-500/40 py-2 pl-4 text-sm ${
+                      pathname === '/company-presentations'
+                        ? 'font-semibold text-gold-700'
+                        : 'text-slate-600 hover:text-gold-700'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      <Presentation className="h-3.5 w-3.5 text-gold-600" aria-hidden="true" />
+                      Company Presentations
+                    </span>
+                    <span className="mt-0.5 block pl-5 text-xs text-slate-500">
+                      View and download Eagle Groups corporate presentations.
+                    </span>
+                  </Link>
+                </div>
+                <div className="flex flex-col py-1">
+                  <Link
+                    to="/#why-choose-us"
+                    className={`py-2.5 text-base font-medium ${
+                      pathname === '/feedback' || (isHome && activeSection === 'why-choose-us')
+                        ? 'text-gold-700'
+                        : 'text-navy-900'
+                    }`}
+                  >
+                    Why Choose Us
+                  </Link>
+                  <Link
+                    to="/feedback"
+                    className={`border-l-2 border-gold-500/40 py-2 pl-4 text-sm ${
+                      pathname === '/feedback'
+                        ? 'font-semibold text-gold-700'
+                        : 'text-slate-600 hover:text-gold-700'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      <MessageSquareHeart className="h-3.5 w-3.5 text-gold-600" aria-hidden="true" />
+                      Feedback
+                    </span>
+                    <span className="mt-0.5 block pl-5 text-xs text-slate-500">
+                      Share your experience and read approved client testimonials.
+                    </span>
+                  </Link>
+                </div>
                 <Link
                   to="/escalation-matrix"
                   className={`py-3.5 text-base font-medium ${pathname === '/escalation-matrix' ? 'text-gold-700' : 'text-navy-900'}`}
@@ -404,8 +689,8 @@ export function Navbar() {
                   Escalation Matrix
                 </Link>
                 <Link
-                  to="/feedback"
-                  className={`py-3.5 text-base font-medium ${pathname === '/feedback' ? 'text-gold-700' : 'text-navy-900'}`}
+                  to="/#feedback"
+                  className={`py-3.5 text-base font-medium ${isHome && activeSection === 'feedback' ? 'text-gold-700' : 'text-navy-900'}`}
                 >
                   Feedback
                 </Link>

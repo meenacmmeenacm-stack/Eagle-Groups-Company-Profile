@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   Loader2,
+  Lock,
   Mail,
   MapPin,
   MessageSquareHeart,
@@ -13,6 +14,8 @@ import {
   Send,
   ShieldCheck,
   Star,
+  Tag,
+  User,
 } from 'lucide-react';
 import { PageMeta } from '../components/PageMeta';
 import { PageTransition } from '../components/PageTransition';
@@ -255,8 +258,7 @@ export function FeedbackPage() {
     if (!name) errors.customer_name = 'Please enter your full name.';
     else if (name.length > 120) errors.customer_name = 'Name must be 120 characters or fewer.';
 
-    if (!email) errors.email = 'Please enter your email address.';
-    else if (!EMAIL_RE.test(email)) errors.email = 'Please enter a valid email address.';
+    if (email && !EMAIL_RE.test(email)) errors.email = 'Please enter a valid email address.';
     else if (email.length > 160) errors.email = 'Email must be 160 characters or fewer.';
 
     if (values.company_name.trim().length > 160) {
@@ -272,9 +274,7 @@ export function FeedbackPage() {
       errors.rating = 'Please select a rating between 1 and 5 stars.';
     }
 
-    if (!message) errors.message = 'Please share your feedback message.';
-    else if (message.length < 5) errors.message = 'Message must be at least 5 characters.';
-    else if (message.length > 2000) errors.message = 'Message must be 2,000 characters or fewer.';
+    if (message.length > 2000) errors.message = 'Message must be 2,000 characters or fewer.';
 
     return errors;
   };
@@ -387,10 +387,11 @@ export function FeedbackPage() {
 
       setForm(INITIAL_FORM);
       setFieldErrors({});
+      setActiveCategory('All');
       setSubmitState({
         status: 'success',
         message:
-          'Thank you for your valuable feedback! Our team will review it shortly. Once approved, it may be featured in our customer testimonials.',
+          'Thank you for your valuable feedback! It has been saved as Pending for review. Once an administrator approves it in the Admin Panel (Customers → Feedback), it will appear in Customer Testimonials and on the Home Page.',
       });
     } catch (err) {
       console.error('[Feedback Submit Error]', err);
@@ -421,11 +422,11 @@ export function FeedbackPage() {
   const mapsHref = buildGoogleMapsDirectionsUrl(settings.address);
   const displayedRating = hoverRating || Number(form.rating) || 5;
 
-  const inputClass = (err) =>
-    `mt-1.5 w-full rounded-xl border bg-white px-4 py-3 text-sm text-navy-900 placeholder:text-slate-400 transition-all focus:outline-none focus:ring-2 ${
+  const inputClass = (err, hasIcon = false) =>
+    `mt-1.5 w-full rounded-xl border bg-[#FAF9F5] ${hasIcon ? 'pl-10 pr-4' : 'px-4'} py-3 text-sm text-navy-900 placeholder:text-slate-400 transition-all focus:bg-white focus:outline-none focus:ring-2 ${
       err
         ? 'border-red-400 focus:border-red-500 focus:ring-red-200'
-        : 'border-slate-200 focus:border-gold-500 focus:ring-gold-500/20'
+        : 'border-[#dfd8c7] focus:border-gold-500 focus:ring-gold-500/20'
     }`;
 
   return (
@@ -531,7 +532,6 @@ export function FeedbackPage() {
                   type="button"
                   onClick={() => {
                     setForm((prev) => ({ ...prev, category }));
-                    setActiveCategory(category);
                   }}
                   className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 ${
                     selected
@@ -549,27 +549,39 @@ export function FeedbackPage() {
         {/* 3. FORM + CONTACT INFORMATION */}
         <section id="feedback-form" className="scroll-mt-24 py-14 sm:py-20">
           <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-6 lg:grid-cols-12 lg:gap-12 lg:px-10">
-            {/* LEFT: FEEDBACK SUBMISSION FORM */}
+            {/* LEFT: FEEDBACK SUBMISSION FORM — Structured Editorial Dossier */}
             <div
               ref={formRef}
               className={`fb-reveal lg:col-span-7 ${formInView ? 'fb-in' : ''}`}
             >
-              <div className="relative overflow-hidden rounded-3xl border border-[#e7e2d3] bg-white p-6 shadow-[0_20px_50px_-28px_rgba(16,30,53,0.18)] sm:p-9">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-gold-500 to-transparent"
-                />
-                <div className="flex items-center gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold-500/40 bg-gold-500/12 text-gold-700">
-                    <MessageSquareHeart className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <h2 className="font-display text-2xl font-bold text-navy-900">
-                      Share Your Experience
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Fields marked with <span className="text-red-500">*</span> are required.
-                    </p>
+              <div className="relative overflow-hidden rounded-3xl border border-[#dfd8c7] bg-white shadow-[0_24px_60px_-28px_rgba(16,30,53,0.22)]">
+                {/* Navy-Gold Header Band */}
+                <div className="relative overflow-hidden bg-gradient-to-r from-[#0a1424] via-[#101e35] to-[#1a3154] px-6 py-6 text-white sm:px-9 sm:py-7">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-gold-600 via-gold-300 to-gold-600"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-gold-500/15 blur-2xl"
+                  />
+                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5">
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-gold-400/50 bg-gold-500/15 text-gold-300 shadow-inner">
+                        <MessageSquareHeart className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <p className="text-[0.65rem] font-bold uppercase tracking-[0.24em] text-gold-300">
+                          Feedback Form
+                        </p>
+                        <h2 className="font-display text-2xl font-extrabold tracking-tight text-white">
+                          Share Your Experience
+                        </h2>
+                      </div>
+                    </div>
+                    <span className="rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-[0.7rem] font-medium text-slate-200 backdrop-blur-sm">
+                      Fields with <span className="font-bold text-gold-300">*</span> are required
+                    </span>
                   </div>
                 </div>
 
@@ -577,7 +589,7 @@ export function FeedbackPage() {
                   <div
                     role="status"
                     aria-live="polite"
-                    className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50/90 p-7 text-center"
+                    className="m-6 rounded-2xl border border-emerald-200 bg-emerald-50/90 p-7 text-center sm:m-9"
                   >
                     <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg shadow-emerald-600/20">
                       <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
@@ -605,253 +617,332 @@ export function FeedbackPage() {
                     </div>
                   </div>
                 ) : (
-                  <form onSubmit={handleSubmit} noValidate className="mt-7 space-y-5">
-                    {submitState.status === 'error' && submitState.message && (
-                      <div
-                        role="alert"
-                        className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-                      >
-                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                        <p>{submitState.message}</p>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="fb-name"
-                          className="block text-xs font-bold uppercase tracking-[0.1em] text-navy-900"
-                        >
-                          Full Name <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          id="fb-name"
-                          type="text"
-                          autoComplete="name"
-                          maxLength={120}
-                          value={form.customer_name}
-                          onChange={handleChange('customer_name')}
-                          placeholder="Enter your full name"
-                          className={inputClass(fieldErrors.customer_name)}
-                        />
-                        {fieldErrors.customer_name && (
-                          <p className="mt-1 text-xs font-medium text-red-600">
-                            {fieldErrors.customer_name}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="fb-email"
-                          className="block text-xs font-bold uppercase tracking-[0.1em] text-navy-900"
-                        >
-                          Email Address <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          id="fb-email"
-                          type="email"
-                          autoComplete="email"
-                          maxLength={160}
-                          value={form.email}
-                          onChange={handleChange('email')}
-                          placeholder="you@company.com"
-                          className={inputClass(fieldErrors.email)}
-                        />
-                        {fieldErrors.email && (
-                          <p className="mt-1 text-xs font-medium text-red-600">
-                            {fieldErrors.email}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="fb-company"
-                          className="block text-xs font-bold uppercase tracking-[0.1em] text-navy-900"
-                        >
-                          Company Name
-                        </label>
-                        <input
-                          id="fb-company"
-                          type="text"
-                          autoComplete="organization"
-                          maxLength={160}
-                          value={form.company_name}
-                          onChange={handleChange('company_name')}
-                          placeholder="Your organization (optional)"
-                          className={inputClass(fieldErrors.company_name)}
-                        />
-                        {fieldErrors.company_name && (
-                          <p className="mt-1 text-xs font-medium text-red-600">
-                            {fieldErrors.company_name}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="fb-department"
-                          className="block text-xs font-bold uppercase tracking-[0.1em] text-navy-900"
-                        >
-                          Company / Department
-                        </label>
-                        <select
-                          id="fb-department"
-                          value={form.department}
-                          onChange={handleChange('department')}
-                          className={inputClass(false)}
-                        >
-                          {DEPARTMENTS.map((dept) => (
-                            <option key={dept} value={dept}>
-                              {dept}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="fb-category"
-                          className="block text-xs font-bold uppercase tracking-[0.1em] text-navy-900"
-                        >
-                          Feedback Category
-                        </label>
-                        <select
-                          id="fb-category"
-                          value={form.category}
-                          onChange={handleChange('category')}
-                          className={inputClass(false)}
-                        >
-                          {FEEDBACK_CATEGORIES.map((cat) => (
-                            <option key={cat} value={cat}>
-                              {cat}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <span className="block text-xs font-bold uppercase tracking-[0.1em] text-navy-900">
-                          Star Rating <span className="text-red-500">*</span>
-                        </span>
+                  <form onSubmit={handleSubmit} noValidate>
+                    <div className="space-y-7 p-6 sm:p-9">
+                      {submitState.status === 'error' && submitState.message && (
                         <div
-                          role="radiogroup"
-                          aria-label="Star rating"
-                          onMouseLeave={() => setHoverRating(0)}
-                          className="mt-1.5 flex h-[46px] items-center justify-between rounded-xl border border-slate-200 bg-[#FAF9F5] px-3.5"
+                          role="alert"
+                          className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
                         >
-                          <div className="flex items-center gap-1">
-                            {[1, 2, 3, 4, 5].map((value, idx) => {
-                              const active = value <= displayedRating;
-                              return (
-                                <button
-                                  key={value}
-                                  type="button"
-                                  role="radio"
-                                  aria-checked={Number(form.rating) === value}
-                                  aria-label={`${value} star${value > 1 ? 's' : ''} — ${RATING_LABELS[value]}`}
-                                  onMouseEnter={() => setHoverRating(value)}
-                                  onClick={() => setForm((prev) => ({ ...prev, rating: value }))}
-                                  style={{ '--star-delay': `${idx * 70}ms` }}
-                                  className="fb-star-pop rounded p-1 transition-transform hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
-                                >
-                                  <Star
-                                    className={`h-5 w-5 transition-colors ${
-                                      active
-                                        ? 'fill-[#d0ac51] text-[#d0ac51] drop-shadow-[0_0_5px_rgba(208,172,81,0.45)]'
-                                        : 'text-slate-300'
-                                    }`}
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                              );
-                            })}
-                          </div>
-                          <span className="text-xs font-semibold text-gold-700">
-                            {RATING_LABELS[displayedRating]}
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                          <p>{submitState.message}</p>
+                        </div>
+                      )}
+
+                      {/* Step 01 — Your Details */}
+                      <div>
+                        <div className="mb-4 flex items-center gap-2.5 border-b border-[#ece7d9] pb-2.5">
+                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-navy-900 font-numeric text-[0.68rem] font-bold text-gold-300">
+                            01
+                          </span>
+                          <span className="font-display text-xs font-bold uppercase tracking-[0.18em] text-navy-900">
+                            Your Details
                           </span>
                         </div>
-                        {fieldErrors.rating && (
-                          <p className="mt-1 text-xs font-medium text-red-600">
-                            {fieldErrors.rating}
-                          </p>
-                        )}
+
+                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                          <div>
+                            <label
+                              htmlFor="fb-name"
+                              className="block text-[0.72rem] font-bold uppercase tracking-[0.12em] text-navy-900"
+                            >
+                              Full Name <span className="text-red-500">*</span>
+                            </label>
+                            <div className="relative">
+                              <User
+                                className="pointer-events-none absolute left-3.5 top-[calc(50%+3px)] h-4 w-4 -translate-y-1/2 text-gold-600"
+                                aria-hidden="true"
+                              />
+                              <input
+                                id="fb-name"
+                                type="text"
+                                autoComplete="name"
+                                maxLength={120}
+                                value={form.customer_name}
+                                onChange={handleChange('customer_name')}
+                                placeholder="Enter your full name"
+                                className={inputClass(fieldErrors.customer_name, true)}
+                              />
+                            </div>
+                            {fieldErrors.customer_name && (
+                              <p className="mt-1 text-xs font-medium text-red-600">
+                                {fieldErrors.customer_name}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="fb-email"
+                              className="block text-[0.72rem] font-bold uppercase tracking-[0.12em] text-navy-900"
+                            >
+                              Email Address{' '}
+                              <span className="font-normal normal-case tracking-normal text-slate-400">
+                                (optional)
+                              </span>
+                            </label>
+                            <div className="relative">
+                              <Mail
+                                className="pointer-events-none absolute left-3.5 top-[calc(50%+3px)] h-4 w-4 -translate-y-1/2 text-gold-600"
+                                aria-hidden="true"
+                              />
+                              <input
+                                id="fb-email"
+                                type="email"
+                                autoComplete="email"
+                                maxLength={160}
+                                value={form.email}
+                                onChange={handleChange('email')}
+                                placeholder="you@company.com (optional)"
+                                className={inputClass(fieldErrors.email, true)}
+                              />
+                            </div>
+                            {fieldErrors.email && (
+                              <p className="mt-1 text-xs font-medium text-red-600">
+                                {fieldErrors.email}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="fb-company"
+                              className="block text-[0.72rem] font-bold uppercase tracking-[0.12em] text-navy-900"
+                            >
+                              Company Name
+                            </label>
+                            <div className="relative">
+                              <Building2
+                                className="pointer-events-none absolute left-3.5 top-[calc(50%+3px)] h-4 w-4 -translate-y-1/2 text-gold-600"
+                                aria-hidden="true"
+                              />
+                              <input
+                                id="fb-company"
+                                type="text"
+                                autoComplete="organization"
+                                maxLength={160}
+                                value={form.company_name}
+                                onChange={handleChange('company_name')}
+                                placeholder="Your organization (optional)"
+                                className={inputClass(fieldErrors.company_name, true)}
+                              />
+                            </div>
+                            {fieldErrors.company_name && (
+                              <p className="mt-1 text-xs font-medium text-red-600">
+                                {fieldErrors.company_name}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor="fb-department"
+                              className="block text-[0.72rem] font-bold uppercase tracking-[0.12em] text-navy-900"
+                            >
+                              Company / Department
+                            </label>
+                            <select
+                              id="fb-department"
+                              value={form.department}
+                              onChange={handleChange('department')}
+                              className={inputClass(false)}
+                            >
+                              {DEPARTMENTS.map((dept) => (
+                                <option key={dept} value={dept}>
+                                  {dept}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Step 02 — Rating & Topic */}
+                      <div>
+                        <div className="mb-4 flex items-center gap-2.5 border-b border-[#ece7d9] pb-2.5">
+                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-navy-900 font-numeric text-[0.68rem] font-bold text-gold-300">
+                            02
+                          </span>
+                          <span className="font-display text-xs font-bold uppercase tracking-[0.18em] text-navy-900">
+                            Rating &amp; Category
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-12 sm:items-end">
+                          <div className="sm:col-span-7">
+                            <span className="block text-[0.72rem] font-bold uppercase tracking-[0.12em] text-navy-900">
+                              Star Rating <span className="text-red-500">*</span>
+                            </span>
+                            <div
+                              role="radiogroup"
+                              aria-label="Star rating"
+                              onMouseLeave={() => setHoverRating(0)}
+                              className="mt-1.5 flex h-[50px] items-center justify-between rounded-xl border border-gold-500/40 bg-gradient-to-r from-[#FAF9F5] to-[#f4efe0] px-4 shadow-sm"
+                            >
+                              <div className="flex items-center gap-1.5">
+                                {[1, 2, 3, 4, 5].map((value, idx) => {
+                                  const active = value <= displayedRating;
+                                  return (
+                                    <button
+                                      key={value}
+                                      type="button"
+                                      role="radio"
+                                      aria-checked={Number(form.rating) === value}
+                                      aria-label={`${value} star${value > 1 ? 's' : ''} — ${RATING_LABELS[value]}`}
+                                      onMouseEnter={() => setHoverRating(value)}
+                                      onClick={() => setForm((prev) => ({ ...prev, rating: value }))}
+                                      style={{ '--star-delay': `${idx * 70}ms` }}
+                                      className="fb-star-pop rounded-full p-1 transition-transform hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+                                    >
+                                      <Star
+                                        className={`h-5 w-5 transition-colors ${
+                                          active
+                                            ? 'fill-[#d0ac51] text-[#d0ac51] drop-shadow-[0_0_5px_rgba(208,172,81,0.45)]'
+                                            : 'text-slate-300'
+                                        }`}
+                                        aria-hidden="true"
+                                      />
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[0.7rem] font-bold text-navy-900 shadow-sm">
+                                <span className="font-numeric text-gold-700">{displayedRating}/5</span>
+                                <span className="hidden text-gold-700 sm:inline">
+                                  · {RATING_LABELS[displayedRating]}
+                                </span>
+                              </span>
+                            </div>
+                            {fieldErrors.rating && (
+                              <p className="mt-1 text-xs font-medium text-red-600">
+                                {fieldErrors.rating}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="sm:col-span-5">
+                            <label
+                              htmlFor="fb-category"
+                              className="block text-[0.72rem] font-bold uppercase tracking-[0.12em] text-navy-900"
+                            >
+                              Feedback Category
+                            </label>
+                            <select
+                              id="fb-category"
+                              value={form.category}
+                              onChange={handleChange('category')}
+                              className={`${inputClass(false)} h-[50px]`}
+                            >
+                              {FEEDBACK_CATEGORIES.map((cat) => (
+                                <option key={cat} value={cat}>
+                                  {cat}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Step 03 — Your Message */}
+                      <div>
+                        <div className="mb-4 flex items-center gap-2.5 border-b border-[#ece7d9] pb-2.5">
+                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-navy-900 font-numeric text-[0.68rem] font-bold text-gold-300">
+                            03
+                          </span>
+                          <span className="font-display text-xs font-bold uppercase tracking-[0.18em] text-navy-900">
+                            Your Message
+                          </span>
+                        </div>
+
+                        <div className="space-y-5">
+                          <div>
+                            <label
+                              htmlFor="fb-subject"
+                              className="block text-[0.72rem] font-bold uppercase tracking-[0.12em] text-navy-900"
+                            >
+                              Feedback Subject
+                            </label>
+                            <div className="relative">
+                              <Tag
+                                className="pointer-events-none absolute left-3.5 top-[calc(50%+3px)] h-4 w-4 -translate-y-1/2 text-gold-600"
+                                aria-hidden="true"
+                              />
+                              <input
+                                id="fb-subject"
+                                type="text"
+                                maxLength={200}
+                                value={form.subject}
+                                onChange={handleChange('subject')}
+                                placeholder="Brief summary of your feedback (optional)"
+                                className={inputClass(fieldErrors.subject, true)}
+                              />
+                            </div>
+                            {fieldErrors.subject && (
+                              <p className="mt-1 text-xs font-medium text-red-600">
+                                {fieldErrors.subject}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <div className="flex items-center justify-between">
+                              <label
+                                htmlFor="fb-message"
+                                className="block text-[0.72rem] font-bold uppercase tracking-[0.12em] text-navy-900"
+                              >
+                                Feedback Message{' '}
+                                <span className="font-normal normal-case tracking-normal text-slate-400">
+                                  (optional)
+                                </span>
+                              </label>
+                              <span className="font-numeric text-[0.7rem] font-semibold text-slate-400">
+                                {form.message.length}/2000
+                              </span>
+                            </div>
+                            <textarea
+                              id="fb-message"
+                              rows={4}
+                              maxLength={2000}
+                              value={form.message}
+                              onChange={handleChange('message')}
+                              placeholder="Tell us about your experience with our team, products, or services (optional)..."
+                              className={`${inputClass(fieldErrors.message)} resize-y`}
+                            />
+                            {fieldErrors.message && (
+                              <p className="mt-1 text-xs font-medium text-red-600">
+                                {fieldErrors.message}
+                              </p>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
 
-                    <div>
-                      <label
-                        htmlFor="fb-subject"
-                        className="block text-xs font-bold uppercase tracking-[0.1em] text-navy-900"
+                    {/* Anchored Submit Bar */}
+                    <div className="flex flex-col gap-4 border-t border-[#ece7d9] bg-[#FAF9F5] px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-9">
+                      <p className="inline-flex items-center gap-2 text-xs text-slate-500">
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-gold-600" aria-hidden="true" />
+                        <span>Reviewed before publishing · Email stays private</span>
+                      </p>
+
+                      <button
+                        type="submit"
+                        disabled={submitState.status === 'submitting'}
+                        className="fb-submit-btn inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-[#0f223d] via-[#152d50] to-[#0f223d] px-8 py-3.5 text-sm font-bold uppercase tracking-[0.12em] text-gold-300 shadow-lg shadow-navy-900/20 transition-all hover:from-[#d8b45a] hover:via-[#e6c873] hover:to-[#c5a34a] hover:text-navy-950 disabled:cursor-wait disabled:opacity-65 sm:w-auto"
                       >
-                        Feedback Subject
-                      </label>
-                      <input
-                        id="fb-subject"
-                        type="text"
-                        maxLength={200}
-                        value={form.subject}
-                        onChange={handleChange('subject')}
-                        placeholder="Brief summary of your feedback (optional)"
-                        className={inputClass(fieldErrors.subject)}
-                      />
-                      {fieldErrors.subject && (
-                        <p className="mt-1 text-xs font-medium text-red-600">
-                          {fieldErrors.subject}
-                        </p>
-                      )}
+                        {submitState.status === 'submitting' ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                            Submitting…
+                          </>
+                        ) : (
+                          <>
+                            <Send className="h-4 w-4" aria-hidden="true" />
+                            Submit Feedback
+                          </>
+                        )}
+                      </button>
                     </div>
-
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <label
-                          htmlFor="fb-message"
-                          className="block text-xs font-bold uppercase tracking-[0.1em] text-navy-900"
-                        >
-                          Feedback Message <span className="text-red-500">*</span>
-                        </label>
-                        <span className="text-[0.7rem] font-medium text-slate-400">
-                          {form.message.length}/2000
-                        </span>
-                      </div>
-                      <textarea
-                        id="fb-message"
-                        rows={5}
-                        maxLength={2000}
-                        value={form.message}
-                        onChange={handleChange('message')}
-                        placeholder="Tell us about your experience with our team, products, or services..."
-                        className={inputClass(fieldErrors.message)}
-                      />
-                      {fieldErrors.message && (
-                        <p className="mt-1 text-xs font-medium text-red-600">
-                          {fieldErrors.message}
-                        </p>
-                      )}
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={submitState.status === 'submitting'}
-                      className="fb-submit-btn inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-navy-900 px-8 py-4 text-sm font-bold uppercase tracking-[0.12em] text-white shadow-lg shadow-navy-900/15 hover:bg-gold-500 hover:text-navy-950 disabled:cursor-wait disabled:opacity-65 sm:w-auto"
-                    >
-                      {submitState.status === 'submitting' ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                          Submitting…
-                        </>
-                      ) : (
-                        <>
-                          <Send className="h-4 w-4" aria-hidden="true" />
-                          Submit Feedback
-                        </>
-                      )}
-                    </button>
                   </form>
                 )}
               </div>
@@ -1080,7 +1171,7 @@ export function FeedbackPage() {
                 </h3>
                 <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
                   {testimonials.length === 0
-                    ? 'Approved customer feedback submitted above will appear here automatically.'
+                    ? 'New feedback is saved as Pending for review. Once approved and published in Admin Panel → Customers → Feedback, it will appear here automatically.'
                     : 'Try selecting “All” to view all approved customer testimonials.'}
                 </p>
               </div>
@@ -1107,9 +1198,11 @@ export function FeedbackPage() {
                       </h3>
                     )}
 
-                    <p className="mt-2.5 flex-1 whitespace-pre-line text-sm leading-relaxed text-slate-700">
-                      “{item.message}”
-                    </p>
+                    {item.message?.trim() && (
+                      <p className="mt-2.5 flex-1 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                        “{item.message}”
+                      </p>
+                    )}
 
                     <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-200 pt-4">
                       <div className="min-w-0">

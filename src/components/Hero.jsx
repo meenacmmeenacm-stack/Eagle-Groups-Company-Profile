@@ -215,7 +215,7 @@ export function Hero() {
       {/* Main Centered Cinematic Content */}
       <div
         ref={contentGroupRef}
-        className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-5 py-14 text-center will-change-transform sm:px-8 lg:py-20"
+        className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-5 py-14 text-center will-change-transform sm:px-8 lg:py-20"
       >
         <div
           ref={eyebrowRef}
@@ -228,10 +228,10 @@ export function Hero() {
         </div>
 
         {/* Masked upward text reveal heading */}
-        <h1 className="font-display text-[2.1rem] font-extrabold uppercase leading-[1.06] tracking-[0.04em] text-white sm:text-6xl lg:text-[4.65rem] xl:text-[5.2rem]">
+        <h1 className="font-display text-[1.4rem] font-extrabold uppercase leading-[1.1] tracking-[0.03em] text-white sm:text-4xl md:text-[2.95rem] lg:text-[3.75rem] xl:text-[4.25rem]">
           <span className="block overflow-hidden pb-1">
             <span ref={headingLine1Ref} className="block whitespace-nowrap will-change-transform">
-              EXCELLENCE IN
+              BUILDING TRUST THROUGH
             </span>
           </span>
           <span className="block overflow-hidden pb-1">
@@ -239,7 +239,7 @@ export function Hero() {
               ref={headingLine2Ref}
               className="text-gold-gradient block whitespace-nowrap will-change-transform"
             >
-              EVERY SERVICE
+              EXCELLENCE &amp; INNOVATION
             </span>
           </span>
         </h1>
